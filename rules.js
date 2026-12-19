@@ -1,14 +1,14 @@
 /* =========================================================
    Secret Hitler XL — rules.js
-   Čistá datová vrstva a pravidla (tabulky rolí, trackery,
-   balíčky politik, Emergency Powers, validátor konfigurace).
-   Exportuje globální objekt window.SHRules (i module.exports).
+   Pure rules & data layer (role tables, trackers, policy
+   decks, Emergency Powers, role image map, config validator).
+   Exports window.SHRules (and module.exports).
    ========================================================= */
 
 (function (global) {
   'use strict';
 
-  // ---------- Výčty stran, rolí, karet a sil ----------
+  // ---------- Parties, Roles, Policies & Powers ----------
   const PARTIES = Object.freeze({
     LIBERAL: 'LIBERAL',
     FASCIST: 'FASCIST',
@@ -22,7 +22,18 @@
     COMMUNIST: 'COMMUNIST',
     CAPITALIST: 'CAPITALIST',
     ANARCHIST: 'ANARCHIST',
-    MONARCHIST: 'MONARCHIST', // v úvodu PDF zmiňován i jako Nationalist
+    MONARCHIST: 'MONARCHIST', // also mentioned as Nationalist in the PDF intro
+  });
+
+  // Exact filenames located in the repository root (main branch)
+  const ROLE_IMAGES = Object.freeze({
+    LIBERAL: 'Liberal.png',
+    FASCIST: 'Fascist.png',
+    HITLER: 'Hitler.png',
+    COMMUNIST: 'Communist.png',
+    CAPITALIST: 'Capitalist.png',
+    ANARCHIST: 'Anarchist.png',
+    MONARCHIST: 'Monarchist.png',
   });
 
   const POLICIES = Object.freeze({
@@ -37,7 +48,7 @@
     ENABLING_ACT: 'ENABLING_ACT',
   });
 
-  // Fašistické síly (standardní Secret Hitler; XL PDF je nemění)
+  // Fascist executive powers (base Secret Hitler)
   const FASCIST_POWERS = Object.freeze({
     POLICY_PEEK: 'POLICY_PEEK',
     INVESTIGATE: 'INVESTIGATE',
@@ -45,7 +56,7 @@
     EXECUTION: 'EXECUTION',
   });
 
-  // Komunistické síly z PDF
+  // Communist powers from the XL rules
   const COMMUNIST_POWERS = Object.freeze({
     BUGGING: 'BUGGING',
     RADICALISATION: 'RADICALISATION',
@@ -54,7 +65,7 @@
     CONFESSION: 'CONFESSION',
   });
 
-  // Emergency Powers karty (Article 48 = prezident, Enabling Act = kancléř)
+  // Emergency Powers (Article 48 = President, Enabling Act = Chancellor)
   const EMERGENCY_POWERS = Object.freeze({
     PROPAGANDA: 'PROPAGANDA',
     POLICY_PEEK: 'POLICY_PEEK',
@@ -83,57 +94,57 @@
     EMERGENCY_POWERS.VOTE_OF_NO_CONFIDENCE,
   ]);
 
-  // ---------- České popisky pro UI ----------
+  // ---------- English UI Labels ----------
   const PARTY_LABELS = Object.freeze({
-    LIBERAL: 'Liberálové',
-    FASCIST: 'Fašisté',
-    COMMUNIST: 'Komunisté',
+    LIBERAL: 'Liberal',
+    FASCIST: 'Fascist',
+    COMMUNIST: 'Communist',
   });
 
   const ROLE_LABELS = Object.freeze({
-    LIBERAL: 'Liberál',
-    FASCIST: 'Fašista',
+    LIBERAL: 'Liberal',
+    FASCIST: 'Fascist',
     HITLER: 'Hitler',
-    COMMUNIST: 'Komunista',
-    CAPITALIST: 'Kapitalista',
-    ANARCHIST: 'Anarchista',
-    MONARCHIST: 'Monarchista',
+    COMMUNIST: 'Communist',
+    CAPITALIST: 'Capitalist',
+    ANARCHIST: 'Anarchist',
+    MONARCHIST: 'Monarchist',
   });
 
   const POLICY_LABELS = Object.freeze({
-    LIBERAL: 'Liberální',
-    FASCIST: 'Fašistická',
-    COMMUNIST: 'Komunistická',
-    ANARCHIST: 'Anarchistická',
-    ANTI_COMMUNIST: 'Anti-komunistická',
-    ANTI_FASCIST: 'Anti-fašistická',
-    SOCIAL_DEMOCRATIC: 'Sociálně demokratická',
-    ARTICLE_48: 'Article 48 (Prezident)',
-    ENABLING_ACT: 'Enabling Act (Kancléř)',
+    LIBERAL: 'Liberal',
+    FASCIST: 'Fascist',
+    COMMUNIST: 'Communist',
+    ANARCHIST: 'Anarchist',
+    ANTI_COMMUNIST: 'Anti-Communist',
+    ANTI_FASCIST: 'Anti-Fascist',
+    SOCIAL_DEMOCRATIC: 'Social Democratic',
+    ARTICLE_48: 'Article 48',
+    ENABLING_ACT: 'Enabling Act',
   });
 
   const POWER_LABELS = Object.freeze({
-    // Fašistické
-    POLICY_PEEK: 'Pohled na 3 karty',
-    INVESTIGATE: 'Vyšetření strany',
-    SPECIAL_ELECTION: 'Mimořádné volby',
-    EXECUTION: 'Poprava',
-    // Komunistické
-    BUGGING: 'Odposlech (Bugging)',
-    RADICALISATION: 'Radikalizace',
-    FIVE_YEAR_PLAN: 'Pětiletka (+2 C, +1 L)',
-    CONGRESS: 'Kongres komunistů',
-    CONFESSION: 'Přiznání prezidenta',
+    // Fascist
+    POLICY_PEEK: 'Policy Peek',
+    INVESTIGATE: 'Investigate',
+    SPECIAL_ELECTION: 'Special Election',
+    EXECUTION: 'Execution',
+    // Communist
+    BUGGING: 'Bugging',
+    RADICALISATION: 'Radicalisation',
+    FIVE_YEAR_PLAN: '5-Year Plan',
+    CONGRESS: 'Congress',
+    CONFESSION: 'Confession',
     // Emergency
-    PROPAGANDA: 'Propaganda (vrchní karta)',
-    IMPEACHMENT: 'Odhalení karty (Impeachment)',
-    MARKED_FOR_EXECUTION: 'Označen k popravě',
-    PRESIDENTIAL_PARDON: 'Prezidentská milost',
-    VOTE_OF_NO_CONFIDENCE: 'Vyslovení nedůvěry',
+    PROPAGANDA: 'Propaganda',
+    IMPEACHMENT: 'Impeachment',
+    MARKED_FOR_EXECUTION: 'Marked For Execution',
+    PRESIDENTIAL_PARDON: 'Presidential Pardon',
+    VOTE_OF_NO_CONFIDENCE: 'Vote of No Confidence',
   });
 
-  // ---------- Oficiální tabulky rozdělení rolí ----------
-  // S komunisty (PDF: 6–16 hráčů; fašisté jsou vždy BEZ Hitlera)
+  // ---------- Role Ratio Tables ----------
+  // With Communists (XL PDF: 6–16 players; Fascist count excludes Hitler)
   const COMMUNIST_RATIOS = Object.freeze({
     6:  { liberal: 3, fascist: 1, hitler: 1, communist: 1 },
     7:  { liberal: 4, fascist: 1, hitler: 1, communist: 1 },
@@ -148,7 +159,7 @@
     16: { liberal: 7, fascist: 4, hitler: 1, communist: 4 },
   });
 
-  // Základní Secret Hitler bez komunistů (5–10 hráčů)
+  // Base Secret Hitler without Communists (5–10 players)
   const BASE_RATIOS = Object.freeze({
     5:  { liberal: 3, fascist: 1, hitler: 1, communist: 0 },
     6:  { liberal: 4, fascist: 1, hitler: 1, communist: 0 },
@@ -158,7 +169,7 @@
     10: { liberal: 6, fascist: 3, hitler: 1, communist: 0 },
   });
 
-  // Neoficiální doporučení pro 17–20 hráčů (PDF tabulka končí u 16)
+  // Unofficial suggested ratios for 17–20 players (PDF table ends at 16)
   const EXTRAPOLATED_XL_RATIOS = Object.freeze({
     17: { liberal: 8, fascist: 4, hitler: 1, communist: 4 },
     18: { liberal: 8, fascist: 5, hitler: 1, communist: 4 },
@@ -166,7 +177,7 @@
     20: { liberal: 9, fascist: 5, hitler: 1, communist: 5 },
   });
 
-  // ---------- Presety do konfigurátoru v lobby ----------
+  // ---------- Lobby Presets ----------
   const PRESETS = Object.freeze({
     'classic-xl': {
       communists: true,
@@ -229,7 +240,9 @@
       ...base,
       ...PRESETS[presetName],
       preset: presetName,
-      customRatios: base.customRatios ? { ...base.customRatios } : { liberal: 8, fascist: 4, communist: 4 },
+      customRatios: base.customRatios
+        ? { ...base.customRatios }
+        : { liberal: 8, fascist: 4, communist: 4 },
     });
   }
 
@@ -239,7 +252,7 @@
     return Math.min(max, Math.max(min, n));
   }
 
-  // Opraví nekompatibilní přepínače tak, aby UI i server pracovaly se stejnými pravidly
+  // Ensures incompatible switches stay consistent between UI and host state
   function normalizeConfig(raw = {}) {
     const cfg = {
       ...createDefaultConfig(),
@@ -279,7 +292,7 @@
     return cfg;
   }
 
-  // ---------- Náhodné míchání (Fisher-Yates s crypto.getRandomValues) ----------
+  // ---------- Secure Fisher-Yates Shuffle ----------
   function randomInt(maxExclusive) {
     if (maxExclusive <= 1) return 0;
     if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
@@ -304,7 +317,7 @@
     return arr;
   }
 
-  // ---------- Poměry rolí ----------
+  // ---------- Role Distribution ----------
   function getBaseRatios(playerCount, rawConfig) {
     const cfg = normalizeConfig(rawConfig);
 
@@ -326,7 +339,6 @@
       if (EXTRAPOLATED_XL_RATIOS[playerCount]) {
         return { ...EXTRAPOLATED_XL_RATIOS[playerCount], isCustom: false, isOfficial: false };
       }
-      // Fallback pro náhled mimo rozsah (validátor vrátí chybu)
       return { liberal: 0, fascist: 0, hitler: 1, communist: 0, isCustom: false, isOfficial: false };
     }
 
@@ -334,7 +346,7 @@
       return { ...BASE_RATIOS[playerCount], isCustom: false, isOfficial: true };
     }
 
-    // Extrapolace bez komunistů pro > 10 hráčů (neoficiální)
+    // Unofficial extrapolation without Communists for 11–20 players
     if (playerCount > 10 && playerCount <= 20) {
       const fascist = Math.floor((playerCount - 1) / 3);
       const hitler = 1;
@@ -346,13 +358,12 @@
   }
 
   /**
-   * Vytvoří a zamíchá seznam rolí pro daný počet hráčů.
-   * Poznámky ke speciálním rolím:
-   * - Monarchista nahrazuje 1 fašistu (je ve straně FASCIST).
-   * - Anarchista s komunisty nahrazuje 1 komunistu (strana COMMUNIST).
-   * - PDF neuvádí výměnu pro Kapitalistu ani Anarchistu bez komunistů;
-   *   zde oba nahrazují 1 liberála a nesou kartu strany LIBERAL (Kapitalista
-   *   je chráněn proti Radicalisation pomocí kontroly role === CAPITALIST).
+   * Builds and shuffles the role list for the given player count.
+   * - Monarchist replaces 1 Fascist (Fascist party).
+   * - Anarchist with Communists replaces 1 Communist (Communist party).
+   * - Capitalist and Anarchist (without Communists) replace 1 Liberal each
+   *   and hold a Liberal party membership card (Capitalist is protected
+   *   from Radicalisation by role check).
    */
   function buildRoleList(playerCount, rawConfig) {
     const cfg = normalizeConfig(rawConfig);
@@ -399,7 +410,7 @@
     return shuffle(roles);
   }
 
-  // ---------- Trackery ----------
+  // ---------- Policy Trackers ----------
   function makeSlots(powers) {
     return powers.map((power, index) => ({
       index,
@@ -412,11 +423,11 @@
   function buildTrackers(playerCount, rawConfig) {
     const cfg = normalizeConfig(rawConfig);
 
-    // Liberální tracker (standard 5, zkrácený s komunisty 3, nevýhoda liberálů 6)
+    // Liberal track (default 5, short Communist mode 3, Liberal disadvantage 6)
     const libLength = cfg.shortComm ? 3 : cfg.lib6 ? 6 : 5;
     const liberal = makeSlots(Array(libLength).fill(null));
 
-    // Fašistický tracker (standardní Secret Hitler síly)
+    // Fascist track (standard Secret Hitler powers)
     let fascistPowers;
     if (playerCount <= 6) {
       fascistPowers = [null, null, FASCIST_POWERS.POLICY_PEEK, FASCIST_POWERS.EXECUTION, FASCIST_POWERS.EXECUTION, null];
@@ -434,19 +445,19 @@
     }
     const fascist = makeSlots(fascistPowers);
 
-    // Komunistický tracker podle PDF
+    // Communist track per XL rules
     let communist = null;
     if (cfg.communists) {
       let commPowers;
       if (cfg.shortComm) {
-        // Zkrácená verze: 3 sloty
+        // Short mode: 3 slots
         commPowers = [
           COMMUNIST_POWERS.CONFESSION,
           COMMUNIST_POWERS.RADICALISATION,
           null,
         ];
       } else if (playerCount <= 8) {
-        // 6–8 hráčů: 5 slotů
+        // 6–8 players: 5 slots
         commPowers = [
           COMMUNIST_POWERS.BUGGING,
           COMMUNIST_POWERS.RADICALISATION,
@@ -455,7 +466,7 @@
           null,
         ];
       } else if (playerCount <= 10) {
-        // 9–10 hráčů: 6 slotů
+        // 9–10 players: 6 slots
         commPowers = [
           COMMUNIST_POWERS.BUGGING,
           COMMUNIST_POWERS.RADICALISATION,
@@ -465,7 +476,7 @@
           null,
         ];
       } else {
-        // 11+ hráčů: 6 slotů
+        // 11+ players: 6 slots
         commPowers = [
           null,
           COMMUNIST_POWERS.RADICALISATION,
@@ -486,7 +497,7 @@
     };
   }
 
-  // Vzorec z PDF: součet slotů - 1, a -2 navíc pokud hrají komunisté
+  // Formula from XL rules: total tracker slots - 1, minus 2 more if playing with Communists
   function getMaxRecommendedPlayers(trackers, rawConfig) {
     const cfg = normalizeConfig(rawConfig);
     const totalSlots =
@@ -517,7 +528,7 @@
       total = Math.min(6, total);
     }
 
-    // Max 3 Article 48 a 3 Enabling Act
+    // Max 3 Article 48 cards and 3 Enabling Act cards
     const article48 = Math.min(3, Math.ceil(total / 2));
     const enablingAct = Math.min(3, total - article48);
 
@@ -534,7 +545,7 @@
     return [];
   }
 
-  // ---------- Počty a stavba balíčku politik ----------
+  // ---------- Policy Deck Construction ----------
   function getDeckCounts(playerCount, rawConfig) {
     const cfg = normalizeConfig(rawConfig);
     const counts = {
@@ -568,7 +579,7 @@
       counts[POLICIES.FASCIST] = 11;
     }
 
-    // Anarchistické politiky
+    // Anarchist policies
     if (cfg.anarchist === 'with-communists') {
       const swap = Math.min(2, counts[POLICIES.COMMUNIST]);
       counts[POLICIES.COMMUNIST] -= swap;
@@ -577,7 +588,7 @@
       counts[POLICIES.ANARCHIST] += 3;
     }
 
-    // Anti-politiky (opravený překlep z PDF: Anti-Communist nahrazuje F, Anti-Fascist nahrazuje C)
+    // Anti-Policies (Anti-Communist swaps 1 Fascist, Anti-Fascist swaps 1 Communist)
     if (cfg.antiComm && counts[POLICIES.FASCIST] > 0) {
       counts[POLICIES.FASCIST] -= 1;
       counts[POLICIES.ANTI_COMMUNIST] += 1;
@@ -619,7 +630,7 @@
     return shuffle(deck);
   }
 
-  // ---------- Validátor pro lobby (chyby blokují start, varování informují) ----------
+  // ---------- Lobby Validator (errors block start; warnings advise) ----------
   function validateConfig(playerCount, rawConfig) {
     const cfg = normalizeConfig(rawConfig);
     const errors = [];
@@ -627,33 +638,33 @@
 
     const minPlayers = cfg.communists ? 6 : 5;
     if (playerCount < minPlayers) {
-      errors.push(`Pro vybraný režim je potřeba alespoň ${minPlayers} hráčů (aktuálně ${playerCount}).`);
+      errors.push(`At least ${minPlayers} players are required for this mode (currently ${playerCount}).`);
     }
     if (playerCount > 20) {
-      errors.push(`Maximální podporovaný počet hráčů je 20 (aktuálně ${playerCount}).`);
+      errors.push(`Maximum supported player count is 20 (currently ${playerCount}).`);
     }
 
     const ratios = getBaseRatios(playerCount, cfg);
     const roleTotal = ratios.liberal + ratios.fascist + ratios.hitler + ratios.communist;
 
     if (playerCount >= minPlayers && roleTotal !== playerCount) {
-      errors.push(`Součet rolí (${roleTotal}) neodpovídá počtu hráčů (${playerCount}).`);
+      errors.push(`Role total (${roleTotal}) does not match player count (${playerCount}).`);
     }
 
     if (cfg.monarchist && ratios.fascist < 1) {
-      errors.push('Monarchista vyžaduje alespoň 1 běžného fašistu k nahrazení.');
+      errors.push('Monarchist requires at least 1 regular Fascist to replace.');
     }
     if (cfg.anarchist === 'with-communists' && ratios.communist < 1) {
-      errors.push('Anarchista s komunisty vyžaduje alespoň 1 komunistu k nahrazení.');
+      errors.push('Anarchist (with Communists) requires at least 1 Communist to replace.');
     }
     if (cfg.capitalist && ratios.liberal < 1) {
-      errors.push('Kapitalista vyžaduje alespoň 1 liberála k nahrazení.');
+      errors.push('Capitalist requires at least 1 Liberal to replace.');
     }
     if (cfg.anarchist === 'without-communists' && ratios.liberal < 1) {
-      errors.push('Anarchista vyžaduje alespoň 1 liberála k nahrazení.');
+      errors.push('Anarchist requires at least 1 Liberal to replace.');
     }
     if (cfg.capitalist && cfg.anarchist === 'without-communists' && ratios.liberal < 2) {
-      errors.push('Kapitalista a Anarchista dohromady vyžadují alespoň 2 liberály.');
+      errors.push('Capitalist and Anarchist together require at least 2 Liberals.');
     }
 
     const trackers = buildTrackers(Math.max(playerCount, minPlayers), cfg);
@@ -662,26 +673,22 @@
 
     if (playerCount >= minPlayers && !ratios.isOfficial && !ratios.isCustom) {
       warnings.push(
-        `Tabulka v pravidlech končí u ${cfg.communists ? 16 : 10} hráčů — použit je neoficiální odhad. Případně zapni „Vlastní poměr rolí“.`
+        `The official ratio table stops at ${cfg.communists ? 16 : 10} players — using an unofficial estimate. Enable "Custom Role Ratios" to tweak.`
       );
     }
 
     if (playerCount > maxRecommended) {
       warnings.push(
-        `Počet hráčů (${playerCount}) přesahuje doporučené maximum (${maxRecommended}) podle počtu slotů na trackerech. Zvaž 6slotový liberální tracker nebo Anti-politiky.`
+        `Player count (${playerCount}) exceeds the recommended maximum (${maxRecommended}) for the current track lengths. Consider the 6-slot Liberal track or Anti-Policies.`
       );
     }
 
     if (cfg.socDem) {
-      warnings.push('Social Democratic politika je v pravidlech doporučená jen tehdy, když jsou Liberálové ve výrazné nevýhodě.');
+      warnings.push('Social Democratic policy is recommended only when Liberals are at a significant disadvantage.');
     }
 
     if (cfg.shortComm && playerCount > 10) {
-      warnings.push('Zkrácená verze s 3slotovým trackerem je vhodnější pro menší počet hráčů.');
-    }
-
-    if (deck.emergency.total > 0 && rawConfig?.emergencyMode !== 'off') {
-      // Čistě informativní detail v summary, bez zbytečného varování
+      warnings.push('Short mode with 3-slot tracks is generally better suited for smaller groups.');
     }
 
     return {
@@ -698,32 +705,35 @@
     };
   }
 
-  // ---------- Shrnutí pro zobrazení v lobby ----------
+  // ---------- Lobby Config Summary ----------
   function formatConfigSummary(validation) {
     const { ratios, deck, trackers, maxRecommended, emergency, communistsKnowEachOther, config } = validation;
     const parts = [
-      `Role: ${ratios.liberal} L / ${ratios.fascist} F + Hitler` +
-        (config.communists ? ` / ${ratios.communist} C` : ''),
-      `Sloty: L${trackers.liberal.length} · F${trackers.fascist.length}` +
+      `Roles: ${ratios.liberal}L / ${ratios.fascist}F + Hitler` +
+        (config.communists ? ` / ${ratios.communist}C` : ''),
+      `Tracks: L${trackers.liberal.length} · F${trackers.fascist.length}` +
         (trackers.communist ? ` · C${trackers.communist.length}` : '') +
-        ` (doporučené max. ${maxRecommended} hráčů)`,
-      `Balíček: ${deck.total} karet` +
-        (emergency.total ? ` (včetně ${emergency.total}× Emergency: ${emergency.article48}× A48, ${emergency.enablingAct}× EA)` : ''),
+        ` (rec. max ${maxRecommended} players)`,
+      `Deck: ${deck.total} cards` +
+        (emergency.total
+          ? ` (incl. ${emergency.total} Emergency: ${emergency.article48}× A48, ${emergency.enablingAct}× EA)`
+          : ''),
     ];
     if (config.communists) {
       parts.push(
         communistsKnowEachOther
-          ? 'Komunisté o sobě na začátku vědí (11+ hráčů).'
-          : 'Komunisté o sobě na začátku nevědí (< 11 hráčů).'
+          ? 'Communists know each other at start (11+ players).'
+          : 'Communists do NOT know each other at start (< 11 players).'
       );
     }
     return parts.join(' • ');
   }
 
-  // ---------- Veřejné API ----------
+  // ---------- Public API ----------
   const SHRules = Object.freeze({
     PARTIES,
     ROLES,
+    ROLE_IMAGES,
     POLICIES,
     FASCIST_POWERS,
     COMMUNIST_POWERS,
