@@ -1,27 +1,69 @@
 /* =========================================================
    Secret Hitler XL — app.js
-   Propojení UI (index.html) s window.SHRules,
-   window.SHNetwork a window.SHGame.
+   Connects the English vintage tabletop UI (index.html)
+   with SHRules, SHNetwork and SHGame.
+   - Loads 2:3 rounded role cards directly from repo root
+   - Runs hands-free 3D NEW POLICY folder enactment animation
+   - Keeps TV completely click-free during active gameplay
    ========================================================= */
 
 (function () {
   'use strict';
 
   const HOST_SNAPSHOT_KEY = 'shxl_host_snapshot';
-
   const $ = (id) => document.getElementById(id);
 
-  // Kontrola pořadí načtení skriptů
   const R = window.SHRules;
   const Net = window.SHNetwork;
   const Game = window.SHGame;
 
   if (!R || !Net || !Game) {
-    console.error('[SHApp] Chybí některý z modulů (rules.js / network.js / game.js).');
+    console.error('[SHApp] Missing required module (rules.js / network.js / game.js).');
     return;
   }
 
-  // Stejné pravidlo úložiště jako v network.js (?dev=1 => sessionStorage pro testování více záložek)
+  // ---------- Retro SVG Icons ----------
+  const ICONS = {
+    dove: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5.5c-1.8.8-3.8 1-5.6.5-1.1 1.6-2.8 2.6-4.7 2.8-.6-1.8-2.2-3.2-4.2-3.4.5 1.8.2 3.8-.9 5.3-.9 1.2-2.2 2-3.6 2.3 1.4.8 3 1.2 4.6 1.1 1.2 2.4 3.7 4 6.6 4 4.3 0 7.8-3.5 7.8-7.8 0-.8-.1-1.6-.4-2.3 1.1-.7 2-1.6 2.6-2.7-.8.3-1.5.4-2.2.2z"/></svg>',
+    skull: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C7.6 2 4 5.5 4 9.8c0 2.7 1.4 5.1 3.5 6.5V20c0 .6.4 1 1 1h1.5v-2h1.5v2h1v-2H14v2h1.5c.6 0 1-.4 1-1v-3.7c2.1-1.4 3.5-3.8 3.5-6.5C20 5.5 16.4 2 12 2zm-3 9.2c-1 0-1.8-.8-1.8-1.8S8 7.6 9 7.6s1.8.8 1.8 1.8-.8 1.8-1.8 1.8zm6 0c-1 0-1.8-.8-1.8-1.8s.8-1.8 1.8-1.8 1.8.8 1.8 1.8-.8 1.8-1.8 1.8z"/></svg>',
+    star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5z"/></svg>',
+    anarchist: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 2a8 8 0 017.2 4.5L12 4.8 4.8 8.5A8 8 0 0112 4zm-1.1 10.2L12 9.4l1.1 4.8h-2.2zM5.6 16.6L12 6.2l6.4 10.4a8 8 0 01-12.8 0z"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>',
+  };
+
+  const POWER_ICONS = {
+    POLICY_PEEK: '👁',
+    INVESTIGATE: '🔎',
+    SPECIAL_ELECTION: '★',
+    EXECUTION: '☠',
+    BUGGING: '🎧',
+    RADICALISATION: '☭',
+    FIVE_YEAR_PLAN: '+3',
+    CONGRESS: '🤝',
+    CONFESSION: '📢',
+  };
+
+  const ROLE_FALLBACK_COLORS = {
+    ANARCHIST: 'var(--role-anarchist)',
+    COMMUNIST: 'var(--role-communist)',
+    MONARCHIST: 'var(--role-monarchist)',
+    CAPITALIST: 'var(--role-capitalist)',
+    LIBERAL: 'var(--role-liberal)',
+    FASCIST: 'var(--role-fascist)',
+    HITLER: 'var(--role-hitler)',
+  };
+
+  // Preload all 7 role PNGs from repo root for instant mobile card reveal
+  function preloadRoleImages() {
+    if (!R.ROLE_IMAGES) return;
+    for (const src of Object.values(R.ROLE_IMAGES)) {
+      if (!src) continue;
+      const img = new Image();
+      img.src = src;
+    }
+  }
+
+  // ---------- Storage Helpers ----------
   function getStorage() {
     try {
       const params = new URLSearchParams(window.location.search || '');
@@ -38,18 +80,16 @@
       if (!store || !code || !snapshot) return;
       store.setItem(HOST_SNAPSHOT_KEY, JSON.stringify({ code, snapshot }));
     } catch {
-      // ignore (např. plné úložiště)
+      // ignore storage errors
     }
   }
 
   function loadHostSnapshot() {
     try {
-      const store = getStorage();
-      const raw = store?.getItem(HOST_SNAPSHOT_KEY);
+      const raw = getStorage()?.getItem(HOST_SNAPSHOT_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (!parsed || !parsed.code || !parsed.snapshot) return null;
-      return parsed;
+      return parsed && parsed.code && parsed.snapshot ? parsed : null;
     } catch {
       return null;
     }
@@ -63,25 +103,46 @@
     }
   }
 
-  // ---------- Lokální stav UI ----------
+  // Displays exact subpath on GitHub Pages (e.g. nick.github.io/Secret-Hitler-XL)
+  // and clean root domain later on Cloudflare Pages (e.g. your-game.pages.dev)
+  function getDisplayJoinUrl() {
+    const host = window.location.host || '';
+    if (!host) return 'your-game.pages.dev';
+    const path = (window.location.pathname || '')
+      .replace(/\/index\.html$/i, '')
+      .replace(/\/+$/, '');
+    return `${host}${path}`;
+  }
+
+  // ---------- Local UI State ----------
   let appMode = 'landing'; // 'landing' | 'host' | 'player'
   let lastPublicState = null;
   let lastPrivateState = null;
   let lastPlayerPhase = null;
+  let lastRenderedRoleKey = '';
   let roleRevealed = false;
   let actionBusy = false;
   let playerDisconnected = false;
 
-  // Stav univerzálního modálu
-  let modalState = null; // { kind: 'notice' | 'confirm' | 'info', id?: string, onClose?: fn }
+  // Auto-clearing TV flash notice
+  let hostFlashNotice = null;
+  let hostFlashTimer = null;
+
+  // 3D NEW POLICY folder animation queue
+  const enactedQueue = [];
+  const seenEnactedSeqs = new Set();
+  let enactedPlaying = false;
+  let enactedTimers = [];
+
+  // Universal modal state (mobile private notices & confirmations)
+  let modalState = null;
   let activeNoticeId = null;
 
-  // ---------- Pomocné funkce pro DOM ----------
+  // ---------- DOM Utilities ----------
   function showView(viewId) {
-    const views = ['view-landing', 'view-host', 'view-host-game', 'view-player', 'view-gameover'];
-    for (const id of views) {
-      const el = $(id);
-      if (el) el.hidden = id !== viewId;
+    for (const id of ['view-landing', 'view-host', 'view-host-game', 'view-player', 'view-gameover']) {
+      const node = $(id);
+      if (node) node.hidden = id !== viewId;
     }
   }
 
@@ -110,6 +171,29 @@
     $('resume-btn').disabled = busy;
   }
 
+  function policyIconSvg(type) {
+    if (type === R.POLICIES.LIBERAL || type === R.POLICIES.SOCIAL_DEMOCRATIC) return ICONS.dove;
+    if (type === R.POLICIES.FASCIST || type === R.POLICIES.ANTI_COMMUNIST) return ICONS.skull;
+    if (type === R.POLICIES.COMMUNIST || type === R.POLICIES.ANTI_FASCIST) return ICONS.star;
+    if (type === R.POLICIES.ANARCHIST) return ICONS.anarchist;
+    return ICONS.bolt;
+  }
+
+  function policyEnactedHeadline(type) {
+    switch (type) {
+      case R.POLICIES.LIBERAL: return 'LIBERAL';
+      case R.POLICIES.FASCIST: return 'FASCIST';
+      case R.POLICIES.COMMUNIST: return 'COMMUNIST';
+      case R.POLICIES.ANARCHIST: return 'ANARCHIST';
+      case R.POLICIES.ANTI_COMMUNIST: return 'ANTI-COMMUNIST';
+      case R.POLICIES.ANTI_FASCIST: return 'ANTI-FASCIST';
+      case R.POLICIES.SOCIAL_DEMOCRATIC: return 'SOCIAL DEM.';
+      case R.POLICIES.ARTICLE_48: return 'ARTICLE 48';
+      case R.POLICIES.ENABLING_ACT: return 'ENABLING ACT';
+      default: return String(type || '').toUpperCase();
+    }
+  }
+
   function partyCssKey(party) {
     if (party === R.PARTIES.LIBERAL) return 'liberal';
     if (party === R.PARTIES.FASCIST) return 'fascist';
@@ -117,41 +201,163 @@
     return '';
   }
 
-  function roleCardClass(priv) {
+  function roleCssKey(priv) {
     if (!priv || !priv.role) return '';
-    if (priv.wasRadicalised) return 'party-communist';
-    switch (priv.role) {
-      case R.ROLES.ANARCHIST: return 'party-anarchist';
-      case R.ROLES.MONARCHIST: return 'party-monarchist';
-      case R.ROLES.CAPITALIST: return 'party-capitalist';
-      case R.ROLES.LIBERAL: return 'party-liberal';
-      case R.ROLES.FASCIST:
-      case R.ROLES.HITLER:
-        return 'party-fascist';
-      case R.ROLES.COMMUNIST: return 'party-communist';
-      default: return '';
+    if (priv.wasRadicalised) return 'role-communist';
+    return `role-${String(priv.role).toLowerCase()}`;
+  }
+
+  function getRoleImageSrc(roleObj) {
+    if (!roleObj) return null;
+    if (roleObj.roleImage) return roleObj.roleImage;
+    const key = roleObj.wasRadicalised ? R.ROLES.COMMUNIST : roleObj.role;
+    return R.ROLE_IMAGES?.[key] || null;
+  }
+
+  // Deterministic vintage portrait SVG for players on the main screen
+  function renderAvatarSvg(name) {
+    let hash = 0;
+    const str = name || '';
+    for (let i = 0; i < str.length; i++) {
+      hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+    }
+    const coats = ['#5b544c', '#4f5d66', '#6c4d49', '#5a604b', '#4d4859', '#6e5c45'];
+    const hairs = ['#2f261e', '#4b3728', '#3c3b3a', '#5a4636'];
+    const coat = coats[hash % coats.length];
+    const hair = hairs[(hash >> 3) % hairs.length];
+
+    return `
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M10 64c2-15 10-22 22-22s20 7 22 22H10z" fill="${coat}"/>
+        <rect x="27" y="34" width="10" height="10" fill="#7c7366"/>
+        <circle cx="32" cy="24" r="13" fill="#8b8173"/>
+        <path d="M19 23c0-8 6-14 13-14s13 6 13 14c-3-4-8-6-13-6s-10 2-13 6z" fill="${hair}"/>
+        <circle cx="27" cy="25" r="2" fill="#231e19"/>
+        <circle cx="37" cy="25" r="2" fill="#231e19"/>
+        <path d="M27 32c2.5 1.8 7.5 1.8 10 0" stroke="#231e19" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </svg>`;
+  }
+
+  // ---------- TV Flash Alerts (zero clicks) ----------
+  function renderHostAlerts(pub) {
+    const items = [];
+    if (hostFlashNotice) items.push(hostFlashNotice);
+    if (pub && Array.isArray(pub.specialAlerts)) {
+      items.push(...pub.specialAlerts);
+    }
+    // Leave strictly empty when no alerts so .alert-strip:empty hides the box
+    $('host-special-alerts').textContent = items.join(' • ');
+  }
+
+  function showHostFlashNotice(title, body, ms = 6000) {
+    hostFlashNotice = body ? `${title}: ${body}` : title;
+    if (hostFlashTimer) clearTimeout(hostFlashTimer);
+    renderHostAlerts(lastPublicState);
+    hostFlashTimer = setTimeout(() => {
+      hostFlashNotice = null;
+      hostFlashTimer = null;
+      renderHostAlerts(lastPublicState);
+    }, ms);
+  }
+
+  // ---------- 3D NEW POLICY Folder Animation ----------
+  function clearPolicyAnimation() {
+    for (const t of enactedTimers) clearTimeout(t);
+    enactedTimers = [];
+    enactedPlaying = false;
+    enactedQueue.length = 0;
+
+    const overlay = $('policy-overlay');
+    const folder = $('policy-folder');
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.classList.remove('is-leaving');
+    }
+    if (folder) folder.classList.remove('is-open');
+  }
+
+  function enqueuePolicyAnimation(entry) {
+    if (!entry || !entry.seq || seenEnactedSeqs.has(entry.seq)) return;
+    seenEnactedSeqs.add(entry.seq);
+    enactedQueue.push(entry);
+    if (!enactedPlaying && appMode === 'host') {
+      playNextPolicyAnimation();
     }
   }
 
+  function playNextPolicyAnimation() {
+    const next = enactedQueue.shift();
+    if (!next) {
+      enactedPlaying = false;
+      if (appMode === 'host' && lastPublicState?.phase === Game.PHASES.GAME_OVER) {
+        renderGameOver(lastPublicState, true);
+      }
+      return;
+    }
+
+    enactedPlaying = true;
+    const overlay = $('policy-overlay');
+    const folder = $('policy-folder');
+    const card = $('enacted-card');
+
+    $('policy-overlay-title').textContent = next.isEmergency
+      ? 'EMERGENCY POWER'
+      : 'POLICY ENACTED';
+    $('policy-overlay-sub').textContent = next.viaElectionTracker
+      ? 'Enacted automatically from the top of the draw pile'
+      : '';
+
+    card.className = `enacted-card ${next.cssClass || ''}`;
+    $('enacted-card-icon').innerHTML = policyIconSvg(next.type);
+    $('enacted-card-title').textContent = policyEnactedHeadline(next.type);
+    $('enacted-card-sub').textContent = next.isEmergency ? 'EMERGENCY' : 'ARTICLE';
+
+    // Reset to closed folder state before triggering reflow
+    overlay.classList.remove('is-leaving');
+    folder.classList.remove('is-open');
+    overlay.hidden = false;
+    void folder.offsetWidth;
+
+    const tOpen = setTimeout(() => {
+      folder.classList.add('is-open');
+    }, 850);
+
+    const tLeave = setTimeout(() => {
+      overlay.classList.add('is-leaving');
+    }, 3950);
+
+    const tDone = setTimeout(() => {
+      overlay.hidden = true;
+      overlay.classList.remove('is-leaving');
+      folder.classList.remove('is-open');
+      playNextPolicyAnimation();
+    }, 4400);
+
+    enactedTimers = [tOpen, tLeave, tDone];
+  }
+
+  // ---------- Player Status Line ----------
   function setPlayerStatus(message, isDisconnectedRetry = false) {
     const statusEl = $('player-status');
     clearNode(statusEl);
     if (!message && !isDisconnectedRetry) return;
-    if (message) {
-      statusEl.appendChild(document.createTextNode(message));
-    }
+    if (message) statusEl.appendChild(document.createTextNode(message));
     if (isDisconnectedRetry) {
-      const retryBtn = el('button', {
-        type: 'button',
-        className: 'ghost',
-        style: 'margin-top: 10px;',
-        onClick: () => Net.reconnect(),
-      }, 'Obnovit spojení');
-      statusEl.appendChild(retryBtn);
+      statusEl.appendChild(
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            onClick: () => Net.reconnect(),
+          },
+          'Reconnect'
+        )
+      );
     }
   }
 
-  // ---------- Univerzální modál ----------
+  // ---------- Universal Modal ----------
   function closeModal(runCloseCallback = true) {
     const prev = modalState;
     modalState = null;
@@ -164,7 +370,7 @@
     }
   }
 
-  function openConfirmModal({ title, body, confirmLabel = 'Potvrdit', cancelLabel = 'Zrušit', onConfirm }) {
+  function openConfirmModal({ title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', onConfirm }) {
     closeModal(false);
     modalState = { kind: 'confirm' };
     $('modal-title').textContent = title;
@@ -173,26 +379,34 @@
     clearNode($('modal-actions'));
     $('modal-close-btn').hidden = true;
 
-    const confirmBtn = el('button', {
-      type: 'button',
-      onClick: () => {
-        closeModal(false);
-        if (typeof onConfirm === 'function') onConfirm();
-      },
-    }, confirmLabel);
-
-    const cancelBtn = el('button', {
-      type: 'button',
-      className: 'ghost',
-      onClick: () => closeModal(false),
-    }, cancelLabel);
-
-    $('modal-actions').appendChild(confirmBtn);
-    $('modal-actions').appendChild(cancelBtn);
+    $('modal-actions').appendChild(
+      el(
+        'button',
+        {
+          type: 'button',
+          onClick: () => {
+            closeModal(false);
+            if (typeof onConfirm === 'function') onConfirm();
+          },
+        },
+        confirmLabel
+      )
+    );
+    $('modal-actions').appendChild(
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'ghost',
+          onClick: () => closeModal(false),
+        },
+        cancelLabel
+      )
+    );
     $('modal-backdrop').hidden = false;
   }
 
-  function openInfoModal({ title, body, partyReveal = null, kind = 'info', id = null, closeLabel = 'Zavřít', onClose = null }) {
+  function openInfoModal({ title, body, partyReveal = null, kind = 'info', id = null, closeLabel = 'Close', onClose = null }) {
     closeModal(false);
     modalState = { kind, id, onClose };
     $('modal-title').textContent = title;
@@ -201,9 +415,16 @@
     clearNode($('modal-actions'));
 
     if (partyReveal) {
-      const box = el('div', {
-        className: `role-card ${partyCssKey(partyReveal.party) ? 'party-' + partyCssKey(partyReveal.party) : ''}`,
-      });
+      const box = el('div', { className: 'info-box' });
+      box.style.background = 'var(--cream)';
+      box.style.color = 'var(--cream-ink)';
+      box.style.borderWidth = '3px';
+      box.style.borderColor =
+        partyReveal.party === R.PARTIES.LIBERAL
+          ? 'var(--lib-dark)'
+          : partyReveal.party === R.PARTIES.COMMUNIST
+          ? 'var(--comm-dark)'
+          : 'var(--fasc-main)';
       box.appendChild(el('strong', {}, `${partyReveal.name}: ${partyReveal.partyLabel}`));
       $('modal-content').appendChild(box);
     }
@@ -214,19 +435,14 @@
     $('modal-backdrop').hidden = false;
   }
 
-  $('modal-close-btn').addEventListener('click', () => {
-    closeModal(true);
-  });
-
-  // zavření confirm/info modálu kliknutím mimo (tajný notice vyžaduje potvrzení tlačítkem)
+  $('modal-close-btn').addEventListener('click', () => closeModal(true));
   $('modal-backdrop').addEventListener('click', (e) => {
-    if (e.target !== $('modal-backdrop')) return;
-    if (modalState && modalState.kind !== 'notice') {
+    if (e.target === $('modal-backdrop') && modalState && modalState.kind !== 'notice') {
       closeModal(true);
     }
   });
 
-  // ---------- Landing (úvodní obrazovka) ----------
+  // ---------- Landing View ----------
   function updateResumeButton() {
     const btn = $('resume-btn');
     const lastRoom = Net.getLastRoom();
@@ -235,18 +451,18 @@
       btn.hidden = false;
       btn.dataset.mode = 'player';
       btn.dataset.code = lastRoom;
-      btn.textContent = `Vrátit se do místnosti ${lastRoom}`;
+      btn.textContent = `Rejoin Room ${lastRoom}`;
       return;
     }
 
     const savedHost = loadHostSnapshot();
-    const hasSavedPlayers = savedHost?.snapshot?.state?.players?.length > 0;
+    const hasPlayers = savedHost?.snapshot?.state?.players?.length > 0;
     const savedPhase = savedHost?.snapshot?.state?.phase;
-    if (savedHost && hasSavedPlayers && savedPhase && savedPhase !== Game.PHASES.GAME_OVER) {
+    if (savedHost && hasPlayers && savedPhase && savedPhase !== Game.PHASES.GAME_OVER) {
       btn.hidden = false;
       btn.dataset.mode = 'host';
       btn.dataset.code = savedHost.code;
-      btn.textContent = `Obnovit hostování místnosti ${savedHost.code}`;
+      btn.textContent = `Restore Host Room ${savedHost.code}`;
       return;
     }
 
@@ -260,10 +476,18 @@
     lastPublicState = null;
     lastPrivateState = null;
     lastPlayerPhase = null;
+    lastRenderedRoleKey = '';
     activeNoticeId = null;
     roleRevealed = false;
     actionBusy = false;
     playerDisconnected = false;
+    hostFlashNotice = null;
+    if (hostFlashTimer) {
+      clearTimeout(hostFlashTimer);
+      hostFlashTimer = null;
+    }
+    seenEnactedSeqs.clear();
+    clearPolicyAnimation();
     closeModal(false);
     setJoinBusy(false);
     $('landing-status').textContent = '';
@@ -271,41 +495,27 @@
     showView('view-landing');
   }
 
-  // ---------- Renderování čipů hráčů ----------
-  function renderPlayerChips(targetUl, players, options = {}) {
+  // ---------- Host Lobby Chips ----------
+  function renderLobbyChips(targetUl, players) {
     clearNode(targetUl);
     for (const p of players) {
-      const li = el('li', {
-        className:
-          'chip' +
-          (p.alive === false ? ' dead' : '') +
-          (p.markedForExecution ? ' marked' : ''),
-      });
+      const li = el('li', { className: 'chip', style: 'cursor: pointer;' });
+      li.title = 'Click to remove player from lobby';
       li.appendChild(el('span', { className: 'dot' + (p.connected ? '' : ' off') }));
       li.appendChild(el('span', {}, p.name));
-
-      if (options.showReady && p.isReady) {
-        li.appendChild(el('span', { className: 'badge' }, 'OK'));
-      }
-
-      if (options.allowKick) {
-        li.style.cursor = 'pointer';
-        li.title = 'Kliknutím odebereš hráče z lobby';
-        li.addEventListener('click', () => {
-          openConfirmModal({
-            title: 'Odebrat hráče?',
-            body: `Chceš odebrat hráče ${p.name} z místnosti?`,
-            confirmLabel: 'Odebrat',
-            onConfirm: () => Net.removePlayer(p.id, 'Hostitel tě odebral z místnosti.'),
-          });
+      li.addEventListener('click', () => {
+        openConfirmModal({
+          title: 'Remove Player?',
+          body: `Remove ${p.name} from the lobby?`,
+          confirmLabel: 'Remove',
+          onConfirm: () => Net.removePlayer(p.id, 'The host removed you from the room.'),
         });
-      }
-
+      });
       targetUl.appendChild(li);
     }
   }
 
-  // ---------- Renderování konfigurátoru pravidel (Host lobby) ----------
+  // ---------- Rules Configurator ----------
   function syncConfigControls(cfg) {
     if (!cfg) return;
     $('cfg-preset').value = cfg.preset || 'custom';
@@ -327,7 +537,6 @@
     $('cfg-ratio-fasc').value = String(cfg.customRatios?.fascist ?? 4);
     $('cfg-ratio-comm').value = String(cfg.customRatios?.communist ?? 4);
 
-    // Zneaktivnění neslučitelných voleb
     $('cfg-short-comm').disabled = !cfg.communists;
     $('cfg-capitalist').disabled = !cfg.communists;
     $('cfg-anti-comm').disabled = !cfg.communists;
@@ -369,8 +578,8 @@
     });
   }
 
-  // ---------- Renderování trackerů ----------
-  function renderTracker(container, slots) {
+  // ---------- Vintage Policy Boards ----------
+  function renderTrackerBoard(container, slots) {
     clearNode(container);
     if (!Array.isArray(slots)) return;
 
@@ -383,69 +592,205 @@
       const slotEl = el('div', { className: cls });
 
       if (filled) {
-        slotEl.appendChild(el('div', {}, s.label || s.card));
+        const inner = el('div', { className: 'slot-card-inner' });
+        const iconDiv = el('div', { className: 'slot-icon' });
+        iconDiv.innerHTML = policyIconSvg(s.card);
+        inner.appendChild(iconDiv);
+        inner.appendChild(el('div', { className: 'slot-label' }, policyEnactedHeadline(s.card)));
         if (s.powerConsumed && s.powerLabel) {
-          slotEl.appendChild(el('span', { className: 'badge' }, 'Síla použita'));
+          inner.appendChild(el('div', { className: 'slot-stamp' }, 'USED'));
         }
+        slotEl.appendChild(inner);
       } else {
-        slotEl.appendChild(el('div', {}, s.label || ''));
+        if (s.power && POWER_ICONS[s.power]) {
+          slotEl.appendChild(el('div', { className: 'slot-icon' }, POWER_ICONS[s.power]));
+        }
+        slotEl.appendChild(el('div', { className: 'slot-label' }, s.label || ''));
         if (s.powerConsumed && s.powerLabel) {
-          slotEl.appendChild(el('span', { className: 'badge' }, 'Neaktivní'));
+          slotEl.appendChild(el('div', { className: 'slot-stamp' }, 'DISABLED'));
         }
       }
       container.appendChild(slotEl);
     }
   }
 
-  // ---------- Renderování konce hry (sdílený pro Host i Player) ----------
+  // ---------- Game Over Reveal (Uniform 2:3 Rounded Cards) ----------
+  function buildFallbackRoleContent(container, roleLabel, partyLabel, roleKey) {
+    container.style.background = ROLE_FALLBACK_COLORS[roleKey] || '#2b241d';
+    container.style.color = roleKey === R.ROLES.CAPITALIST ? '#2b261e' : '#ffffff';
+    container.style.padding = '10px 6px';
+    container.style.flexDirection = 'column';
+    container.appendChild(el('div', { style: 'font-family:var(--font-display);font-size:1.15rem;font-weight:800;text-transform:uppercase;' }, roleLabel));
+    container.appendChild(el('div', { className: 'badge', style: 'margin-top:6px;' }, partyLabel));
+  }
+
   function renderGameOver(pub, isHost) {
     const go = pub.gameOver;
     if (!go) return;
 
-    $('gameover-title').textContent = go.title || 'Konec hry';
+    $('gameover-title').textContent = go.title || 'Game Over';
     $('gameover-reason').textContent = go.reason || '';
 
     const grid = $('gameover-roles');
     clearNode(grid);
     for (const r of go.roles || []) {
-      const seat = el('div', {
-        className: 'seat' + (r.alive ? '' : ' dead'),
-        style: r.won ? 'border-color: var(--ok);' : '',
+      const card = el('div', {
+        className: 'gameover-card' + (r.won ? ' is-winner' : '') + (r.alive ? '' : ' is-dead'),
       });
-      seat.appendChild(el('div', {}, r.name));
-      seat.appendChild(el('div', { className: 'badge' }, r.roleLabel));
-      seat.appendChild(el('div', { className: 'badge' }, r.partyLabel));
-      seat.appendChild(
-        el(
-          'div',
-          {
-            className: 'badge',
-            style: r.won ? 'color: var(--ok); border-color: var(--ok);' : '',
-          },
-          r.won ? 'VÝHRA' : 'PROHRA'
-        )
-      );
-      grid.appendChild(seat);
+
+      const frame = el('div', { className: 'gameover-role-frame' });
+      const imgSrc = getRoleImageSrc(r);
+      const artKey = r.wasRadicalised ? R.ROLES.COMMUNIST : r.role;
+
+      if (imgSrc) {
+        const img = el('img', {
+          className: 'gameover-role-img',
+          src: imgSrc,
+          alt: r.roleLabel || r.role,
+        });
+        img.addEventListener('error', () => {
+          img.remove();
+          buildFallbackRoleContent(frame, r.roleLabel || r.role, r.partyLabel || r.party, artKey);
+        });
+        frame.appendChild(img);
+      } else {
+        buildFallbackRoleContent(frame, r.roleLabel || r.role, r.partyLabel || r.party, artKey);
+      }
+
+      card.appendChild(frame);
+      card.appendChild(el('div', {}, r.name));
+      card.appendChild(el('div', { className: 'badge' }, r.roleLabel || r.role));
+      card.appendChild(el('div', { className: 'badge' }, r.won ? 'WIN' : 'LOSS'));
+      grid.appendChild(card);
     }
 
     $('gameover-lobby-btn').hidden = !isHost;
-    $('gameover-home-btn').textContent = isHost ? 'Zavřít místnost a na úvod' : 'Opustit hru';
+    $('gameover-home-btn').textContent = isHost ? 'Close Room & Main Menu' : 'Leave Game';
     showView('view-gameover');
   }
 
-  // ---------- Renderování HOSTITELE ----------
+  // ---------- TV Player Portraits & Vote Bubbles ----------
+  function renderPortraitGrid(pub) {
+    const grid = $('host-player-grid');
+    clearNode(grid);
+
+    const voteMap = new Map();
+    const showVoteBubbles =
+      pub.lastVote &&
+      [
+        Game.PHASES.NOMINATION,
+        Game.PHASES.LEGISLATIVE_PRESIDENT,
+        Game.PHASES.LEGISLATIVE_CHANCELLOR,
+        Game.PHASES.LEGISLATIVE_VETO,
+        Game.PHASES.POWER_RESOLUTION,
+      ].includes(pub.phase);
+
+    if (showVoteBubbles) {
+      for (const v of pub.lastVote.votes || []) {
+        voteMap.set(v.playerId, v.vote);
+      }
+    }
+
+    for (const p of pub.players || []) {
+      const cls =
+        'player-portrait' +
+        (p.isPresident ? ' is-president' : '') +
+        (p.isChancellor ? ' is-chancellor' : '') +
+        (!p.alive ? ' is-dead' : '') +
+        (p.markedForExecution && p.alive ? ' is-marked' : '');
+
+      const card = el('div', { className: cls });
+
+      if (p.isPresident) card.appendChild(el('div', { className: 'office-tag' }, 'PRESIDENT'));
+      else if (p.isChancellor) card.appendChild(el('div', { className: 'office-tag' }, 'CHANCELLOR'));
+
+      card.appendChild(el('span', { className: 'portrait-dot' + (p.connected ? '' : ' off') }));
+
+      const art = el('div', { className: 'portrait-art' });
+      art.innerHTML = renderAvatarSvg(p.name);
+
+      if (pub.phase === Game.PHASES.ELECTION && p.alive && p.hasVoted) {
+        art.appendChild(el('div', { className: 'vote-bubble waiting' }, '✓'));
+      } else if (voteMap.has(p.id)) {
+        const voteVal = voteMap.get(p.id);
+        art.appendChild(
+          el(
+            'div',
+            { className: `vote-bubble ${voteVal === 'JA' ? 'ja' : 'nein'}` },
+            `${voteVal.toLowerCase()}!`
+          )
+        );
+      } else if (pub.phase === Game.PHASES.ROLE_REVEAL && p.isReady) {
+        art.appendChild(el('div', { className: 'vote-bubble waiting' }, 'ok'));
+      }
+
+      card.appendChild(art);
+      card.appendChild(el('div', { className: 'portrait-name' }, p.name));
+
+      if (p.revealedPartyLabel) {
+        const pk = partyCssKey(p.revealedParty);
+        card.appendChild(el('div', { className: `portrait-meta party-${pk}` }, p.revealedPartyLabel));
+      } else if (!p.alive) {
+        card.appendChild(el('div', { className: 'portrait-meta' }, 'Executed'));
+      } else if (p.markedForExecution) {
+        card.appendChild(el('div', { className: 'portrait-meta marked' }, 'Marked'));
+      } else if (!p.isPresident && p.isLastPresident) {
+        card.appendChild(el('div', { className: 'portrait-meta' }, 'Prev. Pres.'));
+      } else if (!p.isChancellor && p.isLastChancellor) {
+        card.appendChild(el('div', { className: 'portrait-meta' }, 'Prev. Chanc.'));
+      }
+
+      grid.appendChild(card);
+    }
+  }
+
+  function renderDeckDashboard(pub) {
+    $('game-deck-count').textContent = String(pub.deckCount ?? 0);
+    $('game-discard-count').textContent = String(pub.discardCount ?? 0);
+
+    // Starting role counts (never changes after Radicalisation to protect hidden immunity)
+    const rolesEl = $('host-info-roles');
+    clearNode(rolesEl);
+    if (pub.initialRoleCounts) {
+      const rc = pub.initialRoleCounts;
+      rolesEl.appendChild(el('span', { className: 'stat-chip liberal' }, `🕊 ${rc.liberal}`));
+      rolesEl.appendChild(el('span', { className: 'stat-chip fascist' }, `☠ ${rc.fascist} + H${rc.hitler}`));
+      if (rc.communist > 0) {
+        rolesEl.appendChild(el('span', { className: 'stat-chip communist' }, `★ ${rc.communist}`));
+      }
+    }
+
+    // Unenacted policy counts (draw + discard + in hand)
+    const polEl = $('host-info-policies');
+    clearNode(polEl);
+    if (pub.unenactedCounts) {
+      const uc = pub.unenactedCounts;
+      if (uc.LIBERAL > 0) polEl.appendChild(el('span', { className: 'stat-chip liberal' }, `🕊 ${uc.LIBERAL}`));
+      if (uc.FASCIST > 0) polEl.appendChild(el('span', { className: 'stat-chip fascist' }, `☠ ${uc.FASCIST}`));
+      if (uc.COMMUNIST > 0) polEl.appendChild(el('span', { className: 'stat-chip communist' }, `★ ${uc.COMMUNIST}`));
+      if (uc.ANARCHIST > 0) polEl.appendChild(el('span', { className: 'stat-chip anarchist' }, `Ⓐ ${uc.ANARCHIST}`));
+      if (uc.EMERGENCY > 0) polEl.appendChild(el('span', { className: 'stat-chip emergency' }, `⚡ ${uc.EMERGENCY}`));
+    }
+  }
+
+  // ---------- Host View ----------
   function renderHost(pub) {
     if (appMode !== 'host' || !pub) return;
     lastPublicState = pub;
 
+    // Defer Game Over view until final policy folder animation finishes
     if (pub.phase === Game.PHASES.GAME_OVER) {
-      renderGameOver(pub, true);
+      if (!enactedPlaying && enactedQueue.length === 0) {
+        renderGameOver(pub, true);
+      }
       return;
     }
 
     if (pub.phase === Game.PHASES.LOBBY) {
+      clearPolicyAnimation();
+      seenEnactedSeqs.clear();
       $('host-count').textContent = String(pub.players.length);
-      renderPlayerChips($('host-players'), pub.players, { allowKick: true });
+      renderLobbyChips($('host-players'), pub.players);
       syncConfigControls(pub.config);
 
       const val = pub.validation;
@@ -461,161 +806,82 @@
       return;
     }
 
-    // Běžící hra (view-host-game)
     $('game-room-code').textContent = pub.roomCode || Net.getRoomCode() || '----';
     $('game-phase-label').textContent = pub.round
-      ? `Kolo ${pub.round} · ${pub.phaseLabel}`
+      ? `Round ${pub.round} · ${pub.phaseLabel}`
       : pub.phaseLabel;
-    $('game-deck-count').textContent = String(pub.deckCount ?? 0);
-    $('game-discard-count').textContent = String(pub.discardCount ?? 0);
     $('game-announcement').textContent = pub.announcement || '';
     $('game-substatus').textContent = pub.substatus || '';
 
     if (pub.trackers) {
-      renderTracker($('tracker-liberal'), pub.trackers.liberal);
-      renderTracker($('tracker-fascist'), pub.trackers.fascist);
+      renderTrackerBoard($('tracker-liberal'), pub.trackers.liberal);
+      renderTrackerBoard($('tracker-fascist'), pub.trackers.fascist);
       const hasComm = Array.isArray(pub.trackers.communist);
       $('tracker-communist-wrap').hidden = !hasComm;
       if (hasComm) {
-        renderTracker($('tracker-communist'), pub.trackers.communist);
+        renderTrackerBoard($('tracker-communist'), pub.trackers.communist);
       }
     }
 
-    // Election tracker
-    const pips = document.querySelectorAll('.election-pip');
-    pips.forEach((pip) => {
-      const step = Number.parseInt(pip.getAttribute('data-step'), 10);
-      pip.classList.toggle('active', step <= (pub.electionTracker || 0));
+    // Election tracker inside Liberal board
+    const stepNow = pub.electionTracker || 0;
+    document.querySelectorAll('#election-pips .election-node').forEach((node) => {
+      const s = Number.parseInt(node.getAttribute('data-step'), 10);
+      node.classList.toggle('active', s === stepNow);
     });
-    $('host-election-label').textContent = `${pub.electionTracker || 0} / 3`;
+    $('host-election-label').textContent = `${stepNow} / 3`;
 
-    // Upozornění
-    $('host-special-alerts').textContent = (pub.specialAlerts || []).join(' • ');
+    renderHostAlerts(pub);
+    renderPortraitGrid(pub);
+    renderDeckDashboard(pub);
 
-    // Mřížka sedadel
-    const grid = $('host-player-grid');
-    clearNode(grid);
-    for (const p of pub.players) {
-      const cls =
-        'seat' +
-        (p.isPresident ? ' president' : '') +
-        (p.isChancellor ? ' chancellor' : '') +
-        (!p.alive ? ' dead' : '');
-      const seat = el('div', {
-        className: cls,
-        style: p.markedForExecution && p.alive ? 'box-shadow: 0 0 0 1px var(--danger);' : '',
-      });
-
-      const nameRow = el('div', { style: 'display:flex;align-items:center;justify-content:center;gap:6px;' });
-      nameRow.appendChild(el('span', { className: 'dot' + (p.connected ? '' : ' off') }));
-      nameRow.appendChild(el('span', {}, p.name));
-      seat.appendChild(nameRow);
-
-      if (p.isPresident) seat.appendChild(el('div', { className: 'badge' }, 'Prezident'));
-      if (p.isChancellor) seat.appendChild(el('div', { className: 'badge' }, 'Kancléř'));
-      if (!p.isPresident && p.isLastPresident) seat.appendChild(el('div', { className: 'badge' }, 'Min. prezident'));
-      if (!p.isChancellor && p.isLastChancellor) seat.appendChild(el('div', { className: 'badge' }, 'Min. kancléř'));
-      if (p.markedForExecution && p.alive) {
-        seat.appendChild(el('div', { className: 'badge', style: 'color: var(--danger); border-color: var(--danger);' }, 'Terč popravy'));
-      }
-      if (!p.alive) seat.appendChild(el('div', { className: 'badge' }, 'Vyřazen'));
-      if (pub.phase === Game.PHASES.ROLE_REVEAL) {
-        seat.appendChild(
-          el('div', { className: 'badge', style: p.isReady ? 'color: var(--ok);' : '' }, p.isReady ? 'Připraven' : 'Čeká')
-        );
-      }
-      if (pub.phase === Game.PHASES.ELECTION && p.alive) {
-        seat.appendChild(
-          el('div', { className: 'badge', style: p.hasVoted ? 'color: var(--ok);' : '' }, p.hasVoted ? 'Hlasoval' : 'Rozmýšlí se')
-        );
-      }
-      if (p.revealedPartyLabel) {
-        seat.appendChild(el('div', { className: 'badge' }, `Odhaleno: ${p.revealedPartyLabel}`));
-      }
-
-      grid.appendChild(seat);
-    }
-
-    // Výsledek posledního hlasování
-    const voteBox = $('host-vote-summary');
-    const showVotePhases = [
-      Game.PHASES.ELECTION_RESULT,
-      Game.PHASES.LEGISLATIVE_PRESIDENT,
-      Game.PHASES.LEGISLATIVE_CHANCELLOR,
-      Game.PHASES.LEGISLATIVE_VETO,
-      Game.PHASES.POWER_RESOLUTION,
-    ];
-    if (pub.lastVote && showVotePhases.includes(pub.phase)) {
-      clearNode(voteBox);
-      voteBox.hidden = false;
-      voteBox.appendChild(
-        el(
-          'strong',
-          {},
-          `Poslední volba (${pub.lastVote.presidentName} + ${pub.lastVote.chancellorName}): ` +
-            `${pub.lastVote.passed ? 'SCHVÁLENA' : 'ZAMÍTNUTA'} ` +
-            `(${pub.lastVote.jaCount} JA / ${pub.lastVote.neinCount} NEIN)`
-        )
-      );
-      const list = el('ul', { className: 'chips', style: 'margin-top: 10px;' });
-      for (const v of pub.lastVote.votes || []) {
-        const chip = el('li', {
-          className: 'chip',
-          style: v.vote === 'JA' ? 'border-color: var(--text);' : 'border-color: var(--border); opacity: 0.85;',
-        }, `${v.name}: ${v.vote}`);
-        list.appendChild(chip);
-      }
-      voteBox.appendChild(list);
+    // Solid black vote result banner
+    const banner = $('host-vote-banner');
+    if (pub.phase === Game.PHASES.ELECTION) {
+      banner.textContent = `Tallying votes... (${pub.votedCount || 0} / ${pub.aliveCount || 0})`;
+    } else if (pub.lastVote) {
+      banner.textContent = `${pub.lastVote.jaCount} - ${pub.lastVote.neinCount}: ${
+        pub.lastVote.passed ? 'Vote passed' : 'Vote failed'
+      }`;
     } else {
-      voteBox.hidden = true;
+      banner.textContent =
+        pub.phase === Game.PHASES.ROLE_REVEAL
+          ? 'Players are checking their secret roles'
+          : 'Waiting for first election';
     }
 
-    // Historie kol
+    // Round history drawer
     const logUl = $('host-log');
     clearNode(logUl);
     for (const entry of pub.log || []) {
       logUl.appendChild(
-        el(
-          'li',
-          { className: 'chip', style: 'border-radius: 10px; text-align: left;' },
-          `${entry.round ? `[Kolo ${entry.round}] ` : ''}${entry.text}`
-        )
+        el('li', {}, `${entry.round ? `[R${entry.round}] ` : ''}${entry.text}`)
       );
-    }
-
-    // Tlačítko Pokračovat / Vynutit krok
-    const nextBtn = $('host-next-btn');
-    if (pub.hostCanAdvance) {
-      nextBtn.hidden = false;
-      nextBtn.textContent = pub.hostAdvanceLabel || 'Pokračovat';
-    } else {
-      nextBtn.hidden = true;
     }
 
     showView('view-host-game');
   }
 
-  // ---------- Renderování HRÁČE (mobil) ----------
+  // ---------- Player Mobile Controller ----------
   function sendPlayerAction(action, payload = null) {
     if (actionBusy || playerDisconnected) return;
     actionBusy = true;
-    setPlayerStatus('Odesílám…');
-    const ok = Net.sendAction(action, payload);
-    if (!ok) {
-      actionBusy = false;
-    }
+    setPlayerStatus('Sending...');
+    if (!Net.sendAction(action, payload)) actionBusy = false;
   }
 
   function renderRoleCard() {
     const priv = lastPrivateState;
     const roleBox = $('player-role');
+    const captionEl = $('player-role-caption');
     const revealBtn = $('player-reveal-btn');
     const knownBox = $('player-known');
 
-    roleBox.className = 'role-card';
-
     if (!priv || !priv.role) {
-      roleBox.textContent = 'Role bude odhalena po spuštění hry.';
+      lastRenderedRoleKey = 'none';
+      roleBox.className = 'secret-role-card is-hidden';
+      roleBox.textContent = 'Your role will be dealt when the game starts.';
+      captionEl.hidden = true;
       revealBtn.hidden = true;
       knownBox.hidden = true;
       return;
@@ -624,24 +890,66 @@
     revealBtn.hidden = false;
 
     if (!roleRevealed) {
-      roleBox.textContent = 'Tvoje role je skrytá.';
+      if (lastRenderedRoleKey !== 'hidden') {
+        lastRenderedRoleKey = 'hidden';
+        roleBox.className = 'secret-role-card is-hidden';
+        roleBox.textContent = 'Your role is hidden.';
+      }
+      captionEl.hidden = true;
       knownBox.hidden = true;
       return;
     }
 
-    const partyCls = roleCardClass(priv);
-    if (partyCls) roleBox.classList.add(partyCls);
+    const imgSrc = getRoleImageSrc(priv);
+    const nextKey = `${priv.role}|${priv.wasRadicalised}|${priv.party}|${imgSrc || ''}`;
 
-    clearNode(roleBox);
-    roleBox.appendChild(el('div', { style: 'font-size: 0.85rem; color: var(--muted);' }, 'Tvoje tajná role'));
-    roleBox.appendChild(el('div', { style: 'font-size: 1.5rem; font-weight: 800; margin: 4px 0;' }, priv.roleLabel || priv.role));
-    roleBox.appendChild(el('div', {}, `Stranická karta: ${priv.partyLabel || priv.party}`));
+    if (lastRenderedRoleKey !== nextKey) {
+      lastRenderedRoleKey = nextKey;
+      roleBox.className = 'secret-role-card';
+      clearNode(roleBox);
+
+      const renderTextFallback = () => {
+        roleBox.classList.remove('has-art');
+        const rCls = roleCssKey(priv);
+        if (rCls) roleBox.classList.add(rCls);
+        roleBox.appendChild(el('div', { className: 'secret-role-header' }, 'Your Secret Role'));
+        roleBox.appendChild(el('div', { className: 'secret-role-name' }, priv.roleLabel || priv.role));
+        roleBox.appendChild(
+          el('div', { className: 'secret-role-party' }, `Party: ${priv.partyLabel || priv.party}`)
+        );
+        captionEl.hidden = true;
+      };
+
+      if (imgSrc) {
+        roleBox.classList.add('has-art');
+        const img = el('img', {
+          className: 'secret-role-img',
+          src: imgSrc,
+          alt: priv.roleLabel || priv.role,
+        });
+        img.addEventListener('error', () => {
+          img.remove();
+          if (!roleBox.querySelector('.secret-role-name')) {
+            renderTextFallback();
+          }
+        });
+        roleBox.appendChild(img);
+        captionEl.textContent = priv.wasRadicalised
+          ? `Radicalised • Party: ${priv.partyLabel}`
+          : `${priv.roleLabel} • Party: ${priv.partyLabel}`;
+        captionEl.hidden = false;
+      } else {
+        renderTextFallback();
+      }
+    } else if (roleBox.classList.contains('has-art')) {
+      captionEl.hidden = false;
+    }
 
     if (Array.isArray(priv.knownPlayers) && priv.knownPlayers.length > 0) {
       clearNode(knownBox);
       knownBox.hidden = false;
-      knownBox.appendChild(el('strong', {}, 'Známí hráči:'));
-      const list = el('ul', { className: 'chips', style: 'margin-top: 10px;' });
+      knownBox.appendChild(el('strong', {}, 'Known Players:'));
+      const list = el('ul', { className: 'chips', style: 'margin-top: 8px;' });
       for (const kp of priv.knownPlayers) {
         const text = kp.note ? `${kp.name}: ${kp.roleLabel} (${kp.note})` : `${kp.name}: ${kp.roleLabel}`;
         list.appendChild(el('li', { className: 'chip' }, text));
@@ -682,7 +990,6 @@
       descEl.textContent = action.desc;
     }
 
-    // 1) Hlasování JA! / NEIN
     if (action.kind === 'VOTE') {
       voteRow.hidden = false;
       $('vote-ja-btn').disabled = actionBusy || playerDisconnected;
@@ -690,7 +997,6 @@
       return;
     }
 
-    // 2) Výběr hráče (nominace / síly / komunistická volba)
     if (
       action.kind === 'NOMINATE' ||
       action.kind === 'TARGET_SELECT' ||
@@ -709,219 +1015,237 @@
               sendPlayerAction('NOMINATE_CHANCELLOR', { targetId: t.id });
             } else if (action.kind === 'COMMUNIST_VOTE') {
               sendPlayerAction('SUBMIT_COMMUNIST_VOTE', { targetId: t.id });
+            } else if (String(action.title || '').trim().toLowerCase() === 'execution') {
+              openConfirmModal({
+                title: 'Confirm Execution',
+                body: `Are you sure you want to execute ${t.name}?`,
+                confirmLabel: 'Execute',
+                onConfirm: () => sendPlayerAction('SUBMIT_POWER_TARGET', { targetId: t.id }),
+              });
             } else {
-              const isExecution = String(action.title || '').toLowerCase().includes('poprav');
-              if (isExecution) {
-                openConfirmModal({
-                  title: 'Potvrdit popravu',
-                  body: `Opravdu chceš popravit hráče ${t.name}?`,
-                  confirmLabel: 'Popravit',
-                  onConfirm: () => sendPlayerAction('SUBMIT_POWER_TARGET', { targetId: t.id }),
-                });
-              } else {
-                sendPlayerAction('SUBMIT_POWER_TARGET', { targetId: t.id });
-              }
+              sendPlayerAction('SUBMIT_POWER_TARGET', { targetId: t.id });
             }
           },
         });
         btn.appendChild(el('div', {}, t.name));
         if (action.kind === 'COMMUNIST_VOTE' && Array.isArray(t.votesFrom) && t.votesFrom.length > 0) {
-          btn.appendChild(el('div', { className: 'badge' }, `Hlasy: ${t.votesFrom.join(', ')}`));
+          btn.appendChild(el('div', { className: 'badge' }, `Votes: ${t.votesFrom.join(', ')}`));
         }
         targetGrid.appendChild(btn);
       }
       return;
     }
 
-    // 3) Legislativní tah prezidenta (zahodit 1 ze 3 nebo zahrát Article 48)
     if (action.kind === 'PRES_LEGISLATIVE') {
       policyHand.hidden = false;
       const a48Cards = [];
       for (const c of action.cards || []) {
         if (c.canPlayEmergency) a48Cards.push(c);
-        const cardBtn = el('button', {
-          type: 'button',
-          className: `policy-card ${c.cssClass || ''}`,
-          style: 'margin-top: 0;',
-          disabled: actionBusy || playerDisconnected,
-          onClick: () => {
-            openConfirmModal({
-              title: 'Zahodit kartu?',
-              body: `Zahodit kartu „${c.label}“ a zbývající 2 předat kancléři?`,
-              confirmLabel: 'Zahodit kartu',
-              onConfirm: () => sendPlayerAction('PRESIDENT_DISCARD', { cardId: c.id }),
-            });
-          },
-        }, c.label);
-        policyHand.appendChild(cardBtn);
+        policyHand.appendChild(
+          el(
+            'button',
+            {
+              type: 'button',
+              className: `policy-card ${c.cssClass || ''}`,
+              disabled: actionBusy || playerDisconnected,
+              onClick: () => {
+                openConfirmModal({
+                  title: 'Discard Policy?',
+                  body: `Discard "${c.label}" and pass the other 2 cards to the Chancellor?`,
+                  confirmLabel: 'Discard',
+                  onConfirm: () => sendPlayerAction('PRESIDENT_DISCARD', { cardId: c.id }),
+                });
+              },
+            },
+            c.label
+          )
+        );
       }
-
       if (a48Cards.length > 0) {
         extraEl.hidden = false;
         for (const c of a48Cards) {
           extraEl.appendChild(
-            el('button', {
-              type: 'button',
-              className: 'ghost',
-              disabled: actionBusy || playerDisconnected,
-              onClick: () => {
-                openConfirmModal({
-                  title: 'Aktivovat Article 48?',
-                  body: 'Všechny ostatní karty se zahodí a okamžitě aktivuješ nouzovou pravomoc prezidenta.',
-                  confirmLabel: 'Aktivovat Article 48',
-                  onConfirm: () => sendPlayerAction('PRESIDENT_PLAY_EMERGENCY', { cardId: c.id }),
-                });
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'ghost',
+                disabled: actionBusy || playerDisconnected,
+                onClick: () => {
+                  openConfirmModal({
+                    title: 'Activate Article 48?',
+                    body: 'The other cards are discarded and your Emergency Power triggers immediately.',
+                    confirmLabel: 'Activate',
+                    onConfirm: () => sendPlayerAction('PRESIDENT_PLAY_EMERGENCY', { cardId: c.id }),
+                  });
+                },
               },
-            }, `Aktivovat ${c.label} (zruší tah)`)
+              `Activate ${c.label} (ends turn)`
+            )
           );
         }
       }
       return;
     }
 
-    // 4) Legislativní tah kancléře (vyložit 1 ze 2 nebo navrhnout veto)
     if (action.kind === 'CHANC_LEGISLATIVE') {
       policyHand.hidden = false;
       for (const c of action.cards || []) {
-        const cardBtn = el('button', {
-          type: 'button',
-          className: `policy-card ${c.cssClass || ''}`,
-          style: 'margin-top: 0;',
-          disabled: actionBusy || playerDisconnected,
-          onClick: () => {
-            openConfirmModal({
-              title: c.isEmergency ? 'Aktivovat Emergency Power?' : 'Vyložit politiku?',
-              body: c.isEmergency
-                ? `Okamžitě aktivovat kartu „${c.label}“?`
-                : `Vyložit politiku „${c.label}“ na tracker?`,
-              confirmLabel: 'Potvrdit',
-              onConfirm: () => sendPlayerAction('CHANCELLOR_ENACT', { cardId: c.id }),
-            });
-          },
-        }, c.label);
-        policyHand.appendChild(cardBtn);
+        policyHand.appendChild(
+          el(
+            'button',
+            {
+              type: 'button',
+              className: `policy-card ${c.cssClass || ''}`,
+              disabled: actionBusy || playerDisconnected,
+              onClick: () => {
+                openConfirmModal({
+                  title: c.isEmergency ? 'Activate Emergency Power?' : 'Enact Policy?',
+                  body: c.isEmergency
+                    ? `Activate "${c.label}" immediately?`
+                    : `Enact "${c.label}" onto the policy board?`,
+                  confirmLabel: 'Confirm',
+                  onConfirm: () => sendPlayerAction('CHANCELLOR_ENACT', { cardId: c.id }),
+                });
+              },
+            },
+            c.label
+          )
+        );
       }
-
       if (action.canProposeVeto) {
         extraEl.hidden = false;
         extraEl.appendChild(
-          el('button', {
-            type: 'button',
-            className: 'ghost',
-            disabled: actionBusy || playerDisconnected,
-            onClick: () => sendPlayerAction('CHANCELLOR_PROPOSE_VETO'),
-          }, 'Navrhnout VETO')
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'ghost',
+              disabled: actionBusy || playerDisconnected,
+              onClick: () => sendPlayerAction('CHANCELLOR_PROPOSE_VETO'),
+            },
+            'Propose Veto'
+          )
         );
       }
       return;
     }
 
-    // 5) Rozhodnutí prezidenta o vetu
     if (action.kind === 'PRES_VETO') {
       extraEl.hidden = false;
       extraEl.appendChild(
-        el('button', {
-          type: 'button',
-          className: 'primary-green',
-          disabled: actionBusy || playerDisconnected,
-          onClick: () => sendPlayerAction('PRESIDENT_VETO_RESPONSE', { accept: true }),
-        }, 'Přijmout VETO (zahodit obě karty)')
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary-green',
+            disabled: actionBusy || playerDisconnected,
+            onClick: () => sendPlayerAction('PRESIDENT_VETO_RESPONSE', { accept: true }),
+          },
+          'Accept Veto (Discard Both)'
+        )
       );
       extraEl.appendChild(
-        el('button', {
-          type: 'button',
-          className: 'ghost',
-          disabled: actionBusy || playerDisconnected,
-          onClick: () => sendPlayerAction('PRESIDENT_VETO_RESPONSE', { accept: false }),
-        }, 'Zamítnout VETO (kancléř musí vybrat)')
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            disabled: actionBusy || playerDisconnected,
+            onClick: () => sendPlayerAction('PRESIDENT_VETO_RESPONSE', { accept: false }),
+          },
+          'Reject Veto'
+        )
       );
       return;
     }
 
-    // 6) Propaganda (ukáže vrchní kartu + ponechat/zahodit)
     if (action.kind === 'PROPAGANDA') {
       if (Array.isArray(action.peekCards) && action.peekCards.length > 0) {
         policyHand.hidden = false;
         for (const c of action.peekCards) {
-          policyHand.appendChild(
-            el('div', { className: `policy-card ${c.cssClass || ''}`, style: 'cursor: default;' }, c.label)
-          );
+          policyHand.appendChild(el('div', { className: `policy-card ${c.cssClass || ''}` }, c.label));
         }
       }
       extraEl.hidden = false;
       extraEl.appendChild(
-        el('button', {
-          type: 'button',
-          className: 'primary-blue',
-          disabled: actionBusy || playerDisconnected,
-          onClick: () => sendPlayerAction('SUBMIT_PROPAGANDA', { decision: 'KEEP' }),
-        }, 'Ponechat kartu nahoře')
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'primary-blue',
+            disabled: actionBusy || playerDisconnected,
+            onClick: () => sendPlayerAction('SUBMIT_PROPAGANDA', { decision: 'KEEP' }),
+          },
+          'Keep on Top'
+        )
       );
       extraEl.appendChild(
-        el('button', {
-          type: 'button',
-          className: 'ghost',
-          disabled: actionBusy || playerDisconnected,
-          onClick: () => sendPlayerAction('SUBMIT_PROPAGANDA', { decision: 'DISCARD' }),
-        }, 'Zahodit kartu')
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            disabled: actionBusy || playerDisconnected,
+            onClick: () => sendPlayerAction('SUBMIT_PROPAGANDA', { decision: 'DISCARD' }),
+          },
+          'Discard Card'
+        )
       );
       return;
     }
 
-    // 7) Sociálně demokratická politika (výběr trackeru k odebrání karty)
     if (action.kind === 'SOC_DEM') {
       extraEl.hidden = false;
       extraEl.appendChild(
-        el('button', {
-          type: 'button',
-          disabled: actionBusy || playerDisconnected,
-          onClick: () => sendPlayerAction('SUBMIT_SOC_DEM_CHOICE', { tracker: 'FASCIST' }),
-        }, 'Odebrat fašistickou politiku')
+        el(
+          'button',
+          {
+            type: 'button',
+            disabled: actionBusy || playerDisconnected,
+            onClick: () => sendPlayerAction('SUBMIT_SOC_DEM_CHOICE', { tracker: 'FASCIST' }),
+          },
+          'Remove Fascist Policy'
+        )
       );
       extraEl.appendChild(
-        el('button', {
-          type: 'button',
-          className: 'ghost',
-          disabled: actionBusy || playerDisconnected,
-          onClick: () => sendPlayerAction('SUBMIT_SOC_DEM_CHOICE', { tracker: 'COMMUNIST' }),
-        }, 'Odebrat komunistickou politiku')
+        el(
+          'button',
+          {
+            type: 'button',
+            className: 'ghost',
+            disabled: actionBusy || playerDisconnected,
+            onClick: () => sendPlayerAction('SUBMIT_SOC_DEM_CHOICE', { tracker: 'COMMUNIST' }),
+          },
+          'Remove Communist Policy'
+        )
       );
       return;
     }
 
-    // 8) ROLE_REVEAL_WAIT a INFO_ACK (Policy Peek, Confession, Congress)
     if (action.kind === 'ROLE_REVEAL_WAIT' || action.kind === 'INFO_ACK') {
       if (Array.isArray(action.peekCards) && action.peekCards.length > 0) {
         policyHand.hidden = false;
         for (const c of action.peekCards) {
-          policyHand.appendChild(
-            el('div', { className: `policy-card ${c.cssClass || ''}`, style: 'cursor: default;' }, c.label)
-          );
+          policyHand.appendChild(el('div', { className: `policy-card ${c.cssClass || ''}` }, c.label));
         }
-      }
-      if (action.revealParty) {
-        extraEl.hidden = false;
-        const pCls = partyCssKey(action.revealParty.party);
-        extraEl.appendChild(
-          el(
-            'div',
-            { className: `role-card ${pCls ? 'party-' + pCls : ''}` },
-            `${action.revealParty.name}: ${action.revealParty.partyLabel}`
-          )
-        );
       }
       if (action.ackLabel) {
         extraEl.hidden = false;
         extraEl.appendChild(
-          el('button', {
-            type: 'button',
-            className: 'primary-green',
-            disabled: actionBusy || playerDisconnected,
-            onClick: () => {
-              if (action.kind === 'ROLE_REVEAL_WAIT') sendPlayerAction('READY');
-              else sendPlayerAction('ACK_POWER');
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'primary-green',
+              disabled: actionBusy || playerDisconnected,
+              onClick: () => {
+                if (action.kind === 'ROLE_REVEAL_WAIT') sendPlayerAction('READY');
+                else sendPlayerAction('ACK_POWER');
+              },
             },
-          }, action.ackLabel)
+            action.ackLabel
+          )
         );
       }
     }
@@ -930,7 +1254,6 @@
   function renderPlayerPrivate(priv) {
     if (appMode !== 'player' || !priv) return;
 
-    // Pokud se změnila fáze, zavři případný zastaralý confirm modál
     if (lastPlayerPhase && lastPlayerPhase !== priv.phase && modalState?.kind === 'confirm') {
       closeModal(false);
     }
@@ -938,33 +1261,29 @@
     lastPrivateState = priv;
     actionBusy = false;
 
-    $('player-self-name').textContent = priv.name || Net.getPlayerName() || 'Hráč';
-    $('player-alive-badge').textContent = priv.alive ? 'Naživu' : 'Vyřazen';
-    $('player-alive-badge').style.color = priv.alive ? 'var(--ok)' : 'var(--danger)';
+    $('player-self-name').textContent = priv.name || Net.getPlayerName() || 'Player';
+    $('player-alive-badge').textContent = priv.alive ? 'Alive' : 'Executed';
 
-    const phaseLabel = Game.PHASE_LABELS[priv.phase] || priv.phase || '';
     $('player-phase-info').textContent =
       priv.phase === Game.PHASES.LOBBY
-        ? 'Čekáš, až hostitel spustí hru…'
-        : phaseLabel;
+        ? 'Waiting for host to start the game...'
+        : Game.PHASE_LABELS[priv.phase] || priv.phase || '';
 
-    if (!playerDisconnected) {
-      setPlayerStatus('');
-    }
+    if (!playerDisconnected) setPlayerStatus('');
 
     renderRoleCard();
     renderPlayerAction(priv);
 
-    // Tajná upozornění z game.js (Bugging, Radicalisation, Investigate, Impeachment, Congress)
+    // Private modal notices (Bugging, Radicalisation, Investigate, Impeachment, Congress)
     if (priv.notice && priv.notice.id !== activeNoticeId) {
       activeNoticeId = priv.notice.id;
       openInfoModal({
-        title: priv.notice.title || 'Tajná zpráva',
+        title: priv.notice.title || 'Secret Notice',
         body: priv.notice.body || '',
         partyReveal: priv.notice.partyReveal || null,
         kind: 'notice',
         id: priv.notice.id,
-        closeLabel: 'Rozumím, zavřít',
+        closeLabel: 'Got It',
         onClose: () => {
           const nid = activeNoticeId;
           activeNoticeId = null;
@@ -981,8 +1300,8 @@
     if (appMode !== 'player' || !pub) return;
     lastPublicState = pub;
     $('player-room').textContent = pub.roomCode || Net.getRoomCode() || '----';
-    renderPlayerChips($('player-list'), pub.players || []);
 
+    // Deliberately no full player list rendered on mobile phones
     if (pub.phase === Game.PHASES.GAME_OVER && pub.gameOver) {
       renderGameOver(pub, false);
     } else if ($('view-player').hidden) {
@@ -990,9 +1309,8 @@
     }
   }
 
-  // ---------- Ochrana role tlačítkem "Podrž pro zobrazení role" ----------
+  // ---------- Hold-to-Reveal Protection ----------
   const revealBtn = $('player-reveal-btn');
-  revealBtn.style.touchAction = 'none';
   revealBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
   function setRoleReveal(show) {
@@ -1003,7 +1321,11 @@
 
   revealBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    try { revealBtn.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    try {
+      revealBtn.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore
+    }
     setRoleReveal(true);
   });
   revealBtn.addEventListener('pointerup', () => setRoleReveal(false));
@@ -1014,7 +1336,7 @@
     if (document.visibilityState !== 'visible') setRoleReveal(false);
   });
 
-  // ---------- Propojení Game <-> Network ----------
+  // ---------- Wire Game <-> Network ----------
   Game.init({
     getRoomCode: () => Net.getRoomCode(),
     onSync: (pub, getPriv) => {
@@ -1028,73 +1350,82 @@
     },
     onBroadcastEvent: (name, data) => {
       if (appMode !== 'host') return;
-      Net.broadcastEvent(name, data);
-      if (name === 'notice' && data) {
-        openInfoModal({
-          title: data.title || 'Oznámení',
-          body: data.body || '',
-          kind: 'info',
-          closeLabel: 'OK',
-        });
+      if (name === 'policy-enacted' && data) {
+        enqueuePolicyAnimation(data);
+        return;
       }
+      if (name === 'notice' && data) {
+        showHostFlashNotice(data.title || 'Notice', data.body || '');
+        if (!data.hostOnly) Net.broadcastEvent(name, data);
+        return;
+      }
+      Net.broadcastEvent(name, data);
     },
     onChange: (snapshot) => {
       if (appMode === 'host') saveHostSnapshot(snapshot);
     },
   });
 
-  // Události od sítě (Host)
-  Net.on('host:status', ({ message }) => {
-    if (appMode !== 'host') return;
-    $('host-status').textContent = message || '';
+  // Wake Lock status feedback
+  Net.on('wakelock:status', ({ active, reason }) => {
+    if (appMode === 'host' && !active) {
+      if (Game.getPhase() === Game.PHASES.LOBBY) {
+        $('host-status').textContent = reason || '';
+      } else {
+        showHostFlashNotice('Screen Awake', reason || 'Disable sleep in system settings.', 7000);
+      }
+    }
   });
 
-  Net.on('host:ready', ({ code, domain }) => {
+  // Host network events
+  Net.on('host:status', ({ message }) => {
+    if (appMode === 'host') $('host-status').textContent = message || '';
+  });
+
+  Net.on('host:ready', ({ code }) => {
     if (appMode !== 'host') return;
-    $('host-domain').textContent = domain || window.location.host || 'tvojehra.pages.dev';
+    $('host-domain').textContent = getDisplayJoinUrl();
     $('host-code').textContent = code || '----';
     $('game-room-code').textContent = code || '----';
-    $('host-status').textContent = '';
+    if ($('host-status').textContent.includes('Creating room')) {
+      $('host-status').textContent = '';
+    }
     saveHostSnapshot(Game.saveSnapshot());
     renderHost(Game.getPublicState());
   });
 
   Net.on('host:error', ({ message }) => {
-    if (appMode !== 'host') return;
-    $('host-status').textContent = message || 'Chyba při vytváření místnosti.';
+    if (appMode === 'host') $('host-status').textContent = message || 'Failed to create room.';
   });
 
   Net.on('host:player-join', ({ playerId, name }) => {
-    if (appMode !== 'host') return;
-    Game.addOrReconnectPlayer(playerId, name);
+    if (appMode === 'host') Game.addOrReconnectPlayer(playerId, name);
   });
 
   Net.on('host:player-disconnect', ({ playerId }) => {
-    if (appMode !== 'host') return;
-    Game.setPlayerConnected(playerId, false);
+    if (appMode === 'host') Game.setPlayerConnected(playerId, false);
   });
 
   Net.on('host:player-removed', ({ playerId }) => {
-    if (appMode !== 'host') return;
-    Game.removePlayer(playerId);
+    if (appMode === 'host') Game.removePlayer(playerId);
   });
 
   Net.on('host:action', ({ playerId, action, payload }) => {
     if (appMode !== 'host') return;
     const result = Game.handleAction(playerId, action, payload);
     if (result && result.ok === false) {
-      Net.sendEvent(playerId, 'action-error', { message: result.error || 'Akce se nepovedla.' });
+      Net.sendEvent(playerId, 'action-error', { message: result.error || 'Action rejected.' });
     }
   });
 
-  // Události od sítě (Hráč)
+  // Player network events
   Net.on('player:connecting', ({ message }) => {
     if (appMode !== 'player') return;
     setJoinBusy(true);
-    $('landing-status').textContent = message || 'Připojuji se…';
+    $('landing-status').textContent = message || 'Connecting...';
     if (!$('view-player').hidden) {
-      $('player-conn').textContent = 'Připojuji…';
-      setPlayerStatus(message || 'Připojuji se…');
+      $('player-conn').textContent = 'Connecting...';
+      setPlayerStatus(message || 'Connecting...');
     }
   });
 
@@ -1104,9 +1435,8 @@
     playerDisconnected = false;
     $('landing-status').textContent = '';
     $('player-room').textContent = code || '----';
-    $('player-self-name').textContent = name || 'Hráč';
-    $('player-conn').textContent = 'Připojeno';
-    $('player-conn').style.color = 'var(--ok)';
+    $('player-self-name').textContent = name || 'Player';
+    $('player-conn').textContent = 'Connected';
     setPlayerStatus('');
     showView('view-player');
   });
@@ -1114,18 +1444,16 @@
   Net.on('player:reconnecting', ({ message }) => {
     if (appMode !== 'player') return;
     playerDisconnected = true;
-    $('player-conn').textContent = 'Obnovuji…';
-    $('player-conn').style.color = 'var(--warn)';
-    setPlayerStatus(message || 'Obnovuji spojení…');
+    $('player-conn').textContent = 'Reconnecting...';
+    setPlayerStatus(message || 'Reconnecting...');
   });
 
   Net.on('player:disconnected', ({ message, canRetry }) => {
     if (appMode !== 'player') return;
     playerDisconnected = true;
     actionBusy = false;
-    $('player-conn').textContent = 'Odpojeno';
-    $('player-conn').style.color = 'var(--danger)';
-    setPlayerStatus(message || 'Odpojeno.', Boolean(canRetry));
+    $('player-conn').textContent = 'Offline';
+    setPlayerStatus(message || 'Disconnected.', Boolean(canRetry));
     if (lastPrivateState) renderPlayerAction(lastPrivateState);
   });
 
@@ -1133,46 +1461,35 @@
     if (appMode !== 'player') return;
     actionBusy = false;
     setJoinBusy(false);
-    if (!$('view-landing').hidden) {
-      $('landing-status').textContent = message || 'Chyba spojení.';
-    } else {
-      setPlayerStatus(message || 'Chyba spojení.', true);
-    }
+    if (!$('view-landing').hidden) $('landing-status').textContent = message || 'Connection error.';
+    else setPlayerStatus(message || 'Connection error.', true);
   });
 
   Net.on('player:kicked', ({ message }) => {
     resetToLanding();
-    $('landing-status').textContent = message || 'Byl jsi odebrán z místnosti.';
+    $('landing-status').textContent = message || 'You were removed from the room.';
   });
 
-  Net.on('player:public-state', (pub) => {
-    renderPlayerPublic(pub);
-  });
-
-  Net.on('player:private-state', (priv) => {
-    renderPlayerPrivate(priv);
-  });
+  Net.on('player:public-state', (pub) => renderPlayerPublic(pub));
+  Net.on('player:private-state', (priv) => renderPlayerPrivate(priv));
 
   Net.on('player:event', ({ name, data }) => {
     if (appMode !== 'player') return;
     if (name === 'action-error') {
       actionBusy = false;
-      setPlayerStatus(data?.message || 'Neplatná akce.');
+      setPlayerStatus(data?.message || 'Invalid action.');
       if (lastPrivateState) renderPlayerAction(lastPrivateState);
-    } else if (name === 'notice' && data) {
-      // Veřejné oznámení zobraz jen pokud právě nevisí důležitější tajný notice
-      if (modalState?.kind !== 'notice') {
-        openInfoModal({
-          title: data.title || 'Oznámení',
-          body: data.body || '',
-          kind: 'info',
-          closeLabel: 'OK',
-        });
-      }
+    } else if (name === 'notice' && data && !data.hostOnly && modalState?.kind !== 'notice') {
+      openInfoModal({
+        title: data.title || 'Notice',
+        body: data.body || '',
+        kind: 'info',
+        closeLabel: 'OK',
+      });
     }
   });
 
-  // ---------- Ovládací prvky UI ----------
+  // ---------- UI Controls ----------
   $('code-input').addEventListener('input', (e) => {
     e.target.value = Net.normalizeCode(e.target.value);
   });
@@ -1182,6 +1499,7 @@
     appMode = 'player';
     playerDisconnected = false;
     activeNoticeId = null;
+    Net.requestWakeLock();
     Net.joinRoom($('code-input').value, $('name-input').value);
   });
 
@@ -1194,9 +1512,14 @@
       const saved = loadHostSnapshot();
       if (!saved) return;
       appMode = 'host';
+      seenEnactedSeqs.clear();
       Game.loadSnapshot(saved.snapshot);
+      const lastSeq = Game.getPublicState()?.lastEnacted?.seq;
+      if (lastSeq) {
+        for (let i = 1; i <= lastSeq; i++) seenEnactedSeqs.add(i);
+      }
       $('host-code').textContent = saved.code;
-      $('host-domain').textContent = window.location.host || 'tvojehra.pages.dev';
+      $('host-domain').textContent = getDisplayJoinUrl();
       renderHost(Game.getPublicState());
       Net.startHost({
         code: saved.code,
@@ -1209,37 +1532,32 @@
     appMode = 'player';
     playerDisconnected = false;
     activeNoticeId = null;
+    Net.requestWakeLock();
     Net.joinRoom(code, $('name-input').value);
   });
 
   $('host-btn').addEventListener('click', () => {
     clearHostSnapshot();
+    seenEnactedSeqs.clear();
+    clearPolicyAnimation();
     appMode = 'host';
     Game.resetToLobby();
-    // Odstraní případné staré hráče z předchozí místnosti
     const snapshot = Game.saveSnapshot();
     snapshot.state.players = [];
     Game.loadSnapshot(snapshot);
     $('host-code').textContent = '....';
-    $('host-domain').textContent = window.location.host || 'tvojehra.pages.dev';
+    $('host-domain').textContent = getDisplayJoinUrl();
     showView('view-host');
-    Net.startHost({
-      canAcceptNewPlayer: (info) => Game.canAcceptJoin(info),
-    });
+    Net.startHost({ canAcceptNewPlayer: (info) => Game.canAcceptJoin(info) });
   });
 
-  // Konfigurátor pravidel
   $('cfg-preset').addEventListener('change', (e) => {
     if (appMode !== 'host') return;
-    const val = e.target.value;
-    if (val === 'custom') {
-      Game.setConfig({ preset: 'custom' });
-    } else {
-      Game.setPreset(val);
-    }
+    if (e.target.value === 'custom') Game.setConfig({ preset: 'custom' });
+    else Game.setPreset(e.target.value);
   });
 
-  const cfgInputs = [
+  for (const id of [
     'cfg-communists',
     'cfg-short-comm',
     'cfg-capitalist',
@@ -1255,19 +1573,16 @@
     'cfg-ratio-lib',
     'cfg-ratio-fasc',
     'cfg-ratio-comm',
-  ];
-  for (const id of cfgInputs) {
+  ]) {
     $(id).addEventListener('change', applyConfigFromUi);
   }
 
   $('host-start-btn').addEventListener('click', () => {
     if (appMode !== 'host') return;
+    seenEnactedSeqs.clear();
+    clearPolicyAnimation();
     const res = Game.startGame();
-    if (!res.ok) {
-      $('host-status').textContent = res.error || 'Hru se nepodařilo spustit.';
-    } else {
-      $('host-status').textContent = '';
-    }
+    $('host-status').textContent = res.ok ? '' : (res.error || 'Could not start game.');
   });
 
   $('host-back-btn').addEventListener('click', () => {
@@ -1279,9 +1594,9 @@
     };
     if (count > 0) {
       openConfirmModal({
-        title: 'Zrušit místnost?',
-        body: `V místnosti už jsou připojení hráči (${count}). Opravdu ji chceš zavřít?`,
-        confirmLabel: 'Zrušit místnost',
+        title: 'Close Room?',
+        body: `${count} player(s) are currently connected. Close the room anyway?`,
+        confirmLabel: 'Close Room',
         onConfirm: finish,
       });
     } else {
@@ -1289,28 +1604,21 @@
     }
   });
 
-  $('host-next-btn').addEventListener('click', () => {
-    if (appMode !== 'host') return;
-    Game.advanceFromHost();
-  });
-
   $('host-end-btn').addEventListener('click', () => {
     if (appMode !== 'host') return;
     openConfirmModal({
-      title: 'Ukončit rozehranou hru?',
-      body: 'Všichni hráči zůstanou připojení a vrátíte se zpět do lobby.',
-      confirmLabel: 'Vrátit do lobby',
-      onConfirm: () => Game.resetToLobby(),
+      title: 'Return to Lobby?',
+      body: 'All players stay connected and the current round ends.',
+      confirmLabel: 'Back to Lobby',
+      onConfirm: () => {
+        clearPolicyAnimation();
+        Game.resetToLobby();
+      },
     });
   });
 
-  // Hráčská tlačítka
-  $('vote-ja-btn').addEventListener('click', () => {
-    sendPlayerAction('CAST_VOTE', { vote: 'JA' });
-  });
-  $('vote-nein-btn').addEventListener('click', () => {
-    sendPlayerAction('CAST_VOTE', { vote: 'NEIN' });
-  });
+  $('vote-ja-btn').addEventListener('click', () => sendPlayerAction('CAST_VOTE', { vote: 'JA' }));
+  $('vote-nein-btn').addEventListener('click', () => sendPlayerAction('CAST_VOTE', { vote: 'NEIN' }));
 
   $('player-leave-btn').addEventListener('click', () => {
     const leave = () => {
@@ -1319,9 +1627,9 @@
     };
     if (lastPrivateState && lastPrivateState.phase !== Game.PHASES.LOBBY) {
       openConfirmModal({
-        title: 'Opustit obrazovku hry?',
-        body: 'Později se můžeš do stejné místnosti vrátit tlačítkem „Vrátit se do místnosti“.',
-        confirmLabel: 'Opustit',
+        title: 'Leave Game Screen?',
+        body: 'You can rejoin the same room later using "Rejoin Room".',
+        confirmLabel: 'Leave',
         onConfirm: leave,
       });
     } else {
@@ -1329,9 +1637,11 @@
     }
   });
 
-  // Konec hry
   $('gameover-lobby-btn').addEventListener('click', () => {
-    if (appMode === 'host') Game.resetToLobby();
+    if (appMode === 'host') {
+      clearPolicyAnimation();
+      Game.resetToLobby();
+    }
   });
 
   $('gameover-home-btn').addEventListener('click', () => {
@@ -1344,7 +1654,8 @@
     resetToLanding();
   });
 
-  // ---------- Start aplikace ----------
+  // ---------- Boot ----------
+  preloadRoleImages();
   $('name-input').value = Net.getLastName();
   updateResumeButton();
   showView('view-landing');
