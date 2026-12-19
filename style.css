@@ -1,53 +1,79 @@
 /* =========================================================
    Secret Hitler XL — style.css
-   Dark tabletop / TV-ready theme + mobile-first ovladač
+   Vintage tabletop theme (secret-hitler.online aesthetic)
+   + 2:3 rounded role cards + 3D NEW POLICY folder animation
    ========================================================= */
 
 :root {
-  /* Základní paleta */
-  --bg: #0f1115;
-  --bg-elevated: #171a21;
-  --card: #1c2028;
-  --surface: #13161d;
-  --border: #2c3340;
-  --border-strong: #3e4759;
+  /* Tabletop & panel frames */
+  --table-top: #5e5a55;
+  --table-mid: #4d4944;
+  --table-deep: #3d3935;
 
-  --text: #f3f4f6;
-  --text-soft: #d1d5db;
-  --muted: #9ca3af;
+  --panel-bg: #322922;
+  --panel-dark: #1f1915;
+  --panel-black: #0c0a09;
+  --panel-border: #171310;
 
-  /* Akcenty a stavy */
-  --accent: #d9463e;
-  --accent-hover: #be3730;
-  --ok: #22c55e;
-  --warn: #eab308;
-  --danger: #f87171;
-  --off: #6b7280;
+  --ribbon-orange: #e55829;
+  --ribbon-orange-dark: #b63d16;
 
-  /* Barvy frakcí a rolí (odlišené i na tmavé TV) */
-  --liberal: #2f74c0;
-  --liberal-soft: rgba(47, 116, 192, 0.18);
-  --fascist: #d95d2b;
-  --fascist-soft: rgba(217, 93, 43, 0.18);
-  --communist: #b91c1c;
-  --communist-soft: rgba(185, 28, 28, 0.2);
-  --anarchist: #8b5cf6;
-  --anarchist-soft: rgba(139, 92, 246, 0.2);
-  --monarchist: #d9a441;
-  --monarchist-soft: rgba(217, 164, 65, 0.18);
-  --capitalist: #10b981;
-  --capitalist-soft: rgba(16, 185, 129, 0.18);
+  /* Vintage paper & manila folder */
+  --cream: #efe5cc;
+  --cream-bright: #f8f2e2;
+  --cream-dim: #d6c8a8;
+  --cream-ink: #27211c;
 
-  /* Rozměry a stíny */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.45);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --folder-tan: #dbc391;
+  --folder-tan-mid: #cbb077;
+  --folder-tan-dark: #b79b61;
+  --folder-border: #8d7341;
+
+  --gold: #f4b73f;
+  --dashboard-bg: #4f4b46;
+
+  /* Policy board palettes */
+  --lib-main: #459eb4;
+  --lib-dark: #2c7184;
+  --lib-deep: #1d4e5b;
+  --lib-trim: #a7dfec;
+
+  --fasc-main: #dc3a2c;
+  --fasc-dark: #aa2419;
+  --fasc-deep: #6b150e;
+  --fasc-trim: #f6bfb0;
+
+  --comm-main: #b4363c;
+  --comm-dark: #822227;
+  --comm-deep: #4e1316;
+  --comm-trim: #f0b8ba;
+
+  /* Role card fallback palettes (aligned with uploaded art) */
+  --role-anarchist: #e66a64;
+  --role-communist: #e4756e;
+  --role-monarchist: #e69b6d;
+  --role-capitalist: #c9cea3;
+  --role-liberal: #4fa1b6;
+  --role-fascist: #d95d3a;
+  --role-hitler: #96231b;
+
+  --anarchist-accent: #7a2d83;
+  --ok: #3dbb69;
+  --warn: #f4b73f;
+  --danger: #f05a4d;
+  --off: #8a8278;
+
+  /* Typography */
+  --font-display: "Barlow Condensed", "Oswald", "Arial Narrow", "Impact", system-ui, sans-serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Shadows */
+  --shadow-hard: 0 5px 0 rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.56);
 }
 
-/* ---------- Reset ---------- */
+/* ---------- Base Reset ---------- */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -64,105 +90,145 @@ html, body {
 }
 
 body {
-  font-family: var(--font-sans);
-  color: var(--text);
+  font-family: var(--font-ui);
+  color: var(--cream);
   background:
-    radial-gradient(circle at 20% 0%, rgba(217, 70, 62, 0.12), transparent 42%),
-    radial-gradient(circle at 85% 100%, rgba(47, 116, 192, 0.12), transparent 45%),
-    var(--bg);
+    radial-gradient(ellipse at 50% 0%, rgba(255, 244, 214, 0.08), transparent 58%),
+    linear-gradient(180deg, var(--table-top) 0%, var(--table-mid) 52%, var(--table-deep) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-  line-height: 1.45;
+  padding: 16px;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- Panely a layout ---------- */
+/* ---------- Panels & Orange Ribbon ---------- */
 .panel {
   width: 100%;
   max-width: 460px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-top: 3px solid var(--accent);
-  border-radius: var(--radius-lg);
-  padding: 28px;
+  background: var(--panel-bg);
+  border: 4px solid var(--panel-border);
+  border-radius: 6px;
+  overflow: hidden;
   box-shadow: var(--shadow-lg);
 }
 
 .panel.wide {
-  max-width: 1080px;
+  max-width: 1120px;
+}
+
+.retro-frame {
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 0 0 1px rgba(255, 240, 210, 0.08);
+}
+
+.panel-body {
+  padding: 22px 24px 26px;
+}
+
+.orange-ribbon {
+  background: linear-gradient(180deg, #ee6435, var(--ribbon-orange));
+  border-bottom: 4px solid var(--ribbon-orange-dark);
+  color: #fff6e5;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   text-align: center;
+  padding: 9px 16px;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.orange-ribbon.small-ribbon {
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  padding: 8px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
 h1, h2, h3 {
-  margin: 0 0 8px;
-  letter-spacing: 0.03em;
-}
-
-h1 {
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-h2 {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--text-soft);
-}
-
-h3 {
-  font-size: 1rem;
-  font-weight: 700;
+  font-family: var(--font-display);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--muted);
+  margin: 0 0 8px;
+  color: var(--cream);
 }
 
+h1 { font-size: clamp(1.75rem, 3.2vw, 2.4rem); font-weight: 800; }
+h2 { font-size: 1.38rem; font-weight: 700; }
+h3 { font-size: 1.08rem; font-weight: 700; color: var(--cream-dim); }
+
 .muted, p.muted {
-  color: var(--muted);
-  margin: 0 0 20px;
+  color: #cbc0aa;
+  margin: 0 0 14px;
   font-size: 0.94rem;
 }
 
 .divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
-  margin: 22px 0 12px;
+  height: 2px;
+  background: rgba(239, 229, 204, 0.14);
+  margin: 18px 0;
 }
 
-/* ---------- Formuláře ---------- */
+.info-box {
+  background: var(--panel-dark);
+  border: 2px solid #44382f;
+  border-radius: 6px;
+  padding: 13px 16px;
+  margin: 14px 0;
+  font-size: 0.94rem;
+  color: var(--cream);
+  text-align: center;
+}
+
+/* ---------- Forms ---------- */
 label {
   display: block;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-  margin: 14px 0 6px;
+  letter-spacing: 0.06em;
+  color: var(--cream-dim);
+  margin: 12px 0 5px;
 }
 
 input, select {
   width: 100%;
-  padding: 13px 16px;
-  font-size: 1.05rem;
-  font-family: inherit;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  padding: 12px 14px;
+  font-size: 1.02rem;
+  font-family: var(--font-ui);
+  border-radius: 5px;
+  border: 2px solid #4f4237;
+  background: var(--panel-dark);
+  color: var(--cream);
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 input::placeholder {
-  color: #5b6475;
+  color: #7d7365;
 }
 
 input:focus, select:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(217, 70, 62, 0.2);
+  border-color: var(--ribbon-orange);
+  box-shadow: 0 0 0 3px rgba(229, 88, 41, 0.22);
+}
+
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--ribbon-orange);
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 #code-input {
@@ -171,35 +237,41 @@ input:focus, select:focus {
   font-size: 2rem;
   font-weight: 800;
   letter-spacing: 0.28em;
+  padding-left: 20px;
   text-transform: uppercase;
-  padding: 14px 12px 14px 20px; /* optické vycentrování při letter-spacing */
+  background: var(--cream);
+  color: var(--cream-ink);
+  border-color: #9e8f70;
 }
 
-/* ---------- Tlačítka ---------- */
+/* ---------- Tactile Retro Buttons ---------- */
 button {
   width: 100%;
-  margin-top: 16px;
-  padding: 14px 18px;
-  font-size: 1rem;
-  font-weight: 700;
-  font-family: inherit;
-  letter-spacing: 0.02em;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--accent);
-  color: #fff;
+  margin-top: 14px;
+  padding: 12px 18px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border: 2px solid #8f3010;
+  border-bottom-width: 5px;
+  border-radius: 7px;
+  background: var(--ribbon-orange);
+  color: #fff8ea;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s ease, transform 0.08s ease, opacity 0.15s ease;
+  transition: transform 0.08s ease, background 0.12s ease, opacity 0.15s ease;
 }
 
 button:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: #f06739;
 }
 
 button:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(2px);
+  border-bottom-width: 3px;
 }
 
 button:disabled {
@@ -208,32 +280,35 @@ button:disabled {
 }
 
 button.ghost {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text-soft);
+  background: #3f352d;
+  border-color: #211a15;
+  color: var(--cream);
+  font-size: 1rem;
   margin-top: 10px;
-  font-weight: 600;
-  font-size: 0.94rem;
 }
 
 button.ghost:hover:not(:disabled) {
-  background: #252b36;
-  border-color: var(--border-strong);
-  color: #fff;
+  background: #4c4036;
 }
 
 button.primary-blue {
-  background: var(--liberal);
+  background: var(--lib-main);
+  border-color: var(--lib-deep);
 }
-button.primary-blue:hover:not(:disabled) {
-  background: #2563eb;
-}
+button.primary-blue:hover:not(:disabled) { background: #52abc2; }
 
 button.primary-green {
-  background: #15803d;
+  background: #2e8b57;
+  border-color: #1c5937;
 }
-button.primary-green:hover:not(:disabled) {
-  background: #166534;
+button.primary-green:hover:not(:disabled) { background: #37a065; }
+
+button.mini-btn {
+  width: auto;
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 0.92rem;
+  border-bottom-width: 4px;
 }
 
 .center-btn {
@@ -244,57 +319,57 @@ button.primary-green:hover:not(:disabled) {
 }
 
 .status {
-  margin-top: 12px;
-  min-height: 1.3em;
+  margin-top: 10px;
+  min-height: 1.2em;
   font-size: 0.92rem;
-  color: #fca5a5;
+  color: #ffb09c;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* ---------- Host Lobby ---------- */
+.join-banner {
+  background: var(--panel-dark);
+  border: 3px dashed #605244;
+  border-radius: 6px;
+  padding: 20px;
+  margin-bottom: 20px;
   text-align: center;
 }
 
-/* ---------- Host lobby banner (Kahoot styl) ---------- */
-.join-banner {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent),
-    var(--surface);
-  border: 2px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  padding: 24px 20px;
-  margin: 18px 0 26px;
-}
-
 .site-hint {
-  font-size: clamp(1rem, 2vw, 1.25rem);
-  color: var(--muted);
-  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--cream-dim);
+  margin-bottom: 6px;
 }
 
 .site-hint strong {
-  color: var(--text);
+  color: #fff6e5;
   font-family: var(--font-mono);
-  background: var(--bg-elevated);
-  padding: 3px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  background: #2d251e;
+  border: 1px solid #57493c;
+  padding: 2px 10px;
+  border-radius: 4px;
 }
 
 .big-code {
   font-family: var(--font-mono);
-  font-size: clamp(3.4rem, 11vw, 6.2rem);
+  font-size: clamp(3.3rem, 10vw, 5.8rem);
   font-weight: 900;
   letter-spacing: 0.24em;
-  padding-left: 0.24em; /* vizuální vycentrování */
+  padding-left: 0.24em;
   line-height: 1.05;
-  color: #fff;
-  text-shadow: 0 6px 24px rgba(217, 70, 62, 0.3);
+  color: var(--cream);
+  text-shadow: 0 5px 0 #110e0c, 0 8px 20px rgba(0, 0, 0, 0.42);
 }
 
-/* ---------- Seznam hráčů (chips) ---------- */
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   justify-content: center;
-  margin: 14px 0 0;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -302,24 +377,14 @@ button.primary-green:hover:not(:disabled) {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 8px 14px;
-  font-size: 0.96rem;
-  font-weight: 500;
-  transition: border-color 0.15s ease, opacity 0.15s ease;
-}
-
-.chip.dead {
-  opacity: 0.48;
-  text-decoration: line-through;
-}
-
-.chip.marked {
-  border-color: var(--danger);
-  box-shadow: 0 0 0 1px var(--danger);
+  gap: 7px;
+  background: var(--cream);
+  color: var(--cream-ink);
+  border: 2px solid #9d8d6f;
+  border-radius: 5px;
+  padding: 6px 12px;
+  font-weight: 700;
+  font-size: 0.94rem;
 }
 
 .dot {
@@ -327,65 +392,20 @@ button.primary-green:hover:not(:disabled) {
   height: 9px;
   border-radius: 50%;
   background: var(--ok);
-  box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+  border: 1px solid rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
 
 .dot.off {
   background: var(--off);
-  box-shadow: none;
 }
 
-/* ---------- Karta hráče (mobil) ---------- */
-.top-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: var(--muted);
-  font-size: 0.88rem;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.top-meta strong {
-  font-family: var(--font-mono);
-  color: var(--text);
-  letter-spacing: 0.08em;
-}
-
-.role-card {
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  padding: 22px 18px;
-  text-align: center;
-  margin: 16px 0;
-  font-size: 1.05rem;
-  user-select: none;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-/* Připravené motivy role podle strany */
-.role-card.party-liberal    { background: var(--liberal-soft);    border-color: var(--liberal); }
-.role-card.party-fascist    { background: var(--fascist-soft);    border-color: var(--fascist); }
-.role-card.party-communist  { background: var(--communist-soft);  border-color: var(--communist); }
-.role-card.party-anarchist  { background: var(--anarchist-soft);  border-color: var(--anarchist); }
-.role-card.party-monarchist { background: var(--monarchist-soft); border-color: var(--monarchist); }
-.role-card.party-capitalist { background: var(--capitalist-soft); border-color: var(--capitalist); }
-
-/* =========================================================
-   Připravené třídy pro další fázi (game.js)
-   Trackery, konfigurátor, hlasování, karty politik, modály
-   ========================================================= */
-
-/* Konfigurátor pravidel v lobby hostitele */
 .config-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
+  margin-top: 12px;
   text-align: left;
-  margin-top: 20px;
 }
 
 .config-item {
@@ -393,220 +413,1428 @@ button.primary-green:hover:not(:disabled) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  font-size: 0.92rem;
-}
-
-.config-item input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--accent);
+  margin: 0;
+  background: var(--panel-dark);
+  border: 2px solid #40352c;
+  border-radius: 5px;
+  padding: 10px 12px;
+  font-family: var(--font-ui);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.9rem;
+  color: var(--cream);
   cursor: pointer;
 }
 
-/* Trackery politik na TV */
-.tracker {
-  display: flex;
-  gap: 10px;
-  padding: 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  margin: 12px 0;
-  overflow-x: auto;
+.config-item:hover {
+  border-color: #635345;
 }
 
-.tracker.liberal   { border-color: var(--liberal);   background: var(--liberal-soft); }
-.tracker.fascist   { border-color: var(--fascist);   background: var(--fascist-soft); }
-.tracker.communist { border-color: var(--communist); background: var(--communist-soft); }
+/* =========================================================
+   MAIN GAME SCREEN (TV — 2-COLUMN VINTAGE TABLETOP)
+   ========================================================= */
+.tabletop-screen {
+  width: 100%;
+  max-width: 1460px;
+  display: grid;
+  grid-template-columns: minmax(440px, 1.08fr) minmax(390px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
 
+/* ----- LEFT COLUMN: ORNATE VINTAGE BOARDS ----- */
+.boards-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.board-mat {
+  position: relative;
+  border-radius: 5px;
+  padding: 8px;
+  background: #23201d;
+  border: 3px solid #151210;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48);
+}
+
+.board-inner-frame {
+  position: relative;
+  border-radius: 3px;
+  padding: 18px 10px 12px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.16);
+}
+
+/* Ornamental repeating chain / art-deco border bands */
+.board-mat.liberal .board-inner-frame {
+  background:
+    repeating-linear-gradient(90deg, rgba(167, 223, 236, 0.25) 0 10px, transparent 10px 20px) top / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, rgba(167, 223, 236, 0.25) 0 10px, transparent 10px 20px) bottom / 100% 6px no-repeat,
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 12px, transparent 12px 24px),
+    linear-gradient(180deg, var(--lib-main) 0%, var(--lib-dark) 100%);
+  border-color: var(--lib-trim);
+}
+
+.board-mat.fascist .board-inner-frame {
+  background:
+    repeating-linear-gradient(90deg, rgba(246, 191, 176, 0.28) 0 14px, transparent 14px 24px) top / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, rgba(246, 191, 176, 0.28) 0 14px, transparent 14px 24px) bottom / 100% 6px no-repeat,
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.06) 0 12px, transparent 12px 24px),
+    linear-gradient(180deg, var(--fasc-main) 0%, var(--fasc-dark) 100%);
+  border-color: var(--fasc-trim);
+}
+
+.board-mat.communist .board-inner-frame {
+  background:
+    repeating-linear-gradient(90deg, rgba(240, 184, 186, 0.26) 0 8px, transparent 8px 18px) top / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, rgba(240, 184, 186, 0.26) 0 8px, transparent 8px 18px) bottom / 100% 6px no-repeat,
+    repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.07) 0 12px, transparent 12px 24px),
+    linear-gradient(180deg, var(--comm-main) 0%, var(--comm-dark) 100%);
+  border-color: var(--comm-trim);
+}
+
+/* Header badge straddling the top border */
+.board-header-tag {
+  position: relative;
+  width: fit-content;
+  margin: -18px auto 10px;
+  padding: 2px 22px 3px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.55rem;
+  letter-spacing: 0.16em;
+  color: #fff6e5;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  border-radius: 2px;
+}
+
+.board-mat.liberal .board-header-tag {
+  background: var(--lib-dark);
+  border: 2px solid var(--lib-trim);
+}
+
+.board-mat.fascist .board-header-tag {
+  background: var(--fasc-dark);
+  border: 2px solid var(--fasc-trim);
+}
+
+.board-mat.communist .board-header-tag {
+  background: var(--comm-dark);
+  border: 2px solid var(--comm-trim);
+}
+
+.board-inner {
+  display: grid;
+  grid-template-columns: 20px 1fr 20px;
+  align-items: center;
+  gap: 8px;
+}
+
+.board-side-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgba(255, 246, 229, 0.72);
+  text-align: center;
+  user-select: none;
+}
+
+.board-side-label.right {
+  transform: none;
+}
+
+.board-side-label.board-ornament {
+  writing-mode: horizontal-tb;
+  transform: none;
+  font-size: 1.05rem;
+  opacity: 0.78;
+}
+
+.board-center {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tracker-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+/* Empty policy slot */
 .tracker-slot {
   flex: 1;
-  min-width: 78px;
-  min-height: 98px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed rgba(255, 255, 255, 0.25);
-  background: rgba(0, 0, 0, 0.25);
+  min-width: 0;
+  aspect-ratio: 0.7;
+  min-height: 92px;
+  max-height: 138px;
+  border-radius: 4px;
+  border: 2px dashed rgba(255, 246, 229, 0.45);
+  background: rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 8px 6px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  padding: 6px 4px;
   text-align: center;
+  color: #fff6e5;
+  position: relative;
+}
+
+/* Highlight executive danger zone on slots 4–6 of Fascist board */
+.board-mat.fascist .tracker-slot:nth-child(n+4):not(.filled) {
+  background: rgba(95, 10, 8, 0.36);
+  border-color: rgba(255, 222, 208, 0.6);
+}
+
+.tracker-slot .slot-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+  margin-bottom: 4px;
+  opacity: 0.94;
+}
+
+.tracker-slot .slot-label {
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 800;
   letter-spacing: 0.04em;
-  color: var(--text-soft);
+  text-transform: uppercase;
+  line-height: 1.08;
 }
 
-.tracker-slot.filled {
-  border-style: solid;
-  color: #fff;
+.tracker-slot.consumed:not(.filled) {
+  opacity: 0.5;
+  background: rgba(0, 0, 0, 0.36);
 }
 
-.tracker-slot.consumed {
-  opacity: 0.65;
+.tracker-slot.consumed:not(.filled) .slot-label {
   text-decoration: line-through;
 }
 
-/* Election tracker (3 kroky + top-deck) */
-.election-tracker {
+/* Enacted miniature ARTICLE card resting inside a board slot */
+.tracker-slot.filled {
+  background: linear-gradient(180deg, var(--cream-bright), var(--cream));
+  color: var(--cream-ink);
+  border: 3px solid #fff8ea;
+  border-style: solid;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  padding: 5px;
+}
+
+.tracker-slot.filled .slot-card-inner {
+  width: 100%;
+  height: 100%;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 3px;
+  gap: 2px;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 80%,
+      currentColor 80% 82%,
+      transparent 82% 88%,
+      currentColor 88% 90%,
+      transparent 90%
+    );
+}
+
+.tracker-slot.filled.liberal,
+.tracker-slot.filled.social-democratic { color: var(--lib-dark); }
+.tracker-slot.filled.fascist,
+.tracker-slot.filled.anti-communist    { color: var(--fasc-main); }
+.tracker-slot.filled.communist,
+.tracker-slot.filled.anti-fascist      { color: var(--comm-dark); }
+.tracker-slot.filled.anarchist         { color: var(--anarchist-accent); }
+
+.tracker-slot.filled .slot-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.tracker-slot.filled .slot-stamp {
+  font-family: var(--font-display);
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(0, 0, 0, 0.08);
+  padding: 1px 4px;
+  border-radius: 2px;
+  margin-top: 2px;
+}
+
+/* Election tracker inside the Liberal board */
+.board-election-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 9px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1.5px solid rgba(255, 246, 229, 0.34);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #fff6e5;
+}
+
+.election-pips {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+}
+
+.election-node {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid #d9f1f7;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.election-node.chaos {
+  border-color: #ffcfc8;
+}
+
+.election-node.active {
+  background: radial-gradient(circle at 35% 30%, #7cb8ff, #2166c7);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.38);
+}
+
+.election-node.chaos.active {
+  background: radial-gradient(circle at 35% 30%, #ff867c, #d32f2f);
+}
+
+.election-arrow {
+  opacity: 0.65;
+  font-size: 0.78rem;
+}
+
+.election-chaos-note {
+  font-size: 0.68rem;
+  opacity: 0.85;
+  letter-spacing: 0.06em;
+}
+
+.election-counter {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.board-foot-note {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(255, 246, 229, 0.88);
+}
+
+/* Auto-clearing TV alert strip */
+.alert-strip {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+  background: rgba(24, 19, 15, 0.84);
+  border: 2px solid rgba(244, 183, 63, 0.42);
+  border-radius: 5px;
+  padding: 7px 14px;
+}
+
+.alert-strip:empty {
+  display: none;
+}
+
+/* ----- RIGHT COLUMN: PORTRAITS, BALLOTS & DECK ----- */
+.stage-column {
+  background: var(--panel-bg);
+  border: 4px solid var(--panel-border);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-header {
+  background: linear-gradient(180deg, #ee6435, var(--ribbon-orange));
+  border-bottom: 4px solid var(--ribbon-orange-dark);
+  padding: 8px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.48rem;
+  letter-spacing: 0.08em;
+  color: #fff6e5;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.stage-meta {
+  font-size: 0.98rem;
+  background: rgba(0, 0, 0, 0.24);
+  padding: 2px 10px;
+  border-radius: 4px;
+  letter-spacing: 0.08em;
+}
+
+.stage-meta strong {
+  font-family: var(--font-mono);
+  color: #fff;
+}
+
+.stage-status-bar {
+  padding: 12px 16px 4px;
+  text-align: center;
+}
+
+.phase-pill {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 2px 11px;
+  border-radius: 999px;
+  background: #43372d;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.announcement-text {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff6e5;
+}
+
+.substatus-text {
+  font-size: 0.88rem;
+  color: #c8bda6;
+  min-height: 1.2em;
+}
+
+/* Player portrait grid */
+.portrait-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px 10px;
+  padding: 26px 16px 18px;
+}
+
+.player-portrait {
+  position: relative;
+  width: 96px;
+  background: var(--cream);
+  color: var(--cream-ink);
+  border: 3px solid #f7efe0;
+  border-radius: 9px;
+  padding: 6px 5px 7px;
+  text-align: center;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.36);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.player-portrait.is-president,
+.player-portrait.is-chancellor {
+  box-shadow: 0 0 0 3px var(--gold), 0 6px 14px rgba(244, 183, 63, 0.28);
+  transform: translateY(-2px);
+}
+
+.player-portrait.is-dead {
+  opacity: 0.46;
+  filter: grayscale(0.82);
+}
+
+.player-portrait.is-marked {
+  box-shadow: 0 0 0 3px var(--danger), 0 4px 12px rgba(240, 90, 77, 0.35);
+}
+
+.office-tag {
+  position: absolute;
+  top: -21px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: #fff6e5;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.portrait-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  z-index: 2;
+}
+.portrait-dot.off {
+  background: var(--off);
+}
+
+.portrait-art {
+  position: relative;
+  width: 100%;
+  height: 66px;
+  background: #b5ab99;
+  border: 2px solid #968b76;
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.portrait-art svg {
+  width: 58px;
+  height: 58px;
+}
+
+/* Speech bubbles: ja! / nein */
+.vote-bubble {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 11px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.vote-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid transparent;
+}
+
+.vote-bubble.ja {
+  background: #f8f5ef;
+  color: #1f1b17;
+}
+.vote-bubble.ja::after { border-top-color: #f8f5ef; }
+
+.vote-bubble.nein {
+  background: #1a1613;
+  color: #f8f5ef;
+}
+.vote-bubble.nein::after { border-top-color: #1a1613; }
+
+.vote-bubble.waiting {
+  background: var(--gold);
+  color: #241e18;
+}
+.vote-bubble.waiting::after { border-top-color: var(--gold); }
+
+.portrait-name {
+  margin-top: 5px;
+  font-weight: 700;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.portrait-meta {
+  font-family: var(--font-display);
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 1px;
+  color: #6a5f50;
+}
+
+.portrait-meta.party-liberal   { color: var(--lib-dark); }
+.portrait-meta.party-fascist   { color: var(--fasc-dark); }
+.portrait-meta.party-communist { color: var(--comm-dark); }
+.portrait-meta.marked          { color: var(--danger); }
+
+/* Black vote result strip */
+.vote-banner {
+  background: var(--panel-black);
+  color: #fff6e5;
+  text-align: center;
+  padding: 10px 14px;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-top: 2px solid #221c17;
+  border-bottom: 2px solid #221c17;
+}
+
+/* Deck dashboard (Draw pile / summary box / Discard pile) */
+.deck-dashboard {
+  background: var(--dashboard-bg);
+  padding: 16px 14px;
+  display: grid;
+  grid-template-columns: 94px 1fr 94px;
+  align-items: center;
   gap: 12px;
-  margin-top: 12px;
-  padding: 10px 18px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+}
+
+.deck-tray {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.deck-stack,
+.deck-card-discard {
+  width: 68px;
+  height: 90px;
+  border-radius: 7px;
+  border: 3px solid var(--cream);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.deck-stack {
+  background: linear-gradient(180deg, #5eb8b8, #3d8e96);
+  padding: 5px;
+}
+
+.deck-card-back {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #171514;
+  border: 2px solid var(--cream);
+  border-radius: 4px;
+  color: var(--cream);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  box-shadow: -3px -3px 0 var(--cream-dim), -6px -6px 0 #c5b493;
+  transform: translate(3px, 2px);
+}
+
+.deck-card-corner {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 9px;
+  height: 9px;
+  border-top: 2px solid var(--cream);
+  border-left: 2px solid var(--cream);
+  opacity: 0.75;
+}
+
+.deck-card-title {
+  transform: rotate(-8deg);
+}
+
+.deck-card-discard {
+  background: #171514;
+  padding: 5px;
+}
+
+.deck-discard-inner {
+  width: 100%;
+  height: 100%;
+  background: var(--cream);
+  color: var(--cream-ink);
+  border: 2px solid #2b251f;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.68rem;
+  line-height: 1.05;
+  letter-spacing: 0.05em;
+}
+
+.deck-count-badge {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #fff6e5;
+  background: #231d19;
+  border: 2px solid #6b5f52;
+  padding: 0 10px;
+  border-radius: 4px;
+  min-width: 40px;
+  text-align: center;
+}
+
+.deck-tray-label {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--cream-dim);
+}
+
+.info-summary-box {
+  background: #2e251f;
+  border: 2px solid #1b1612;
+  border-radius: 7px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.info-row-title {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--cream-dim);
+  margin-top: 2px;
+}
+
+.info-icons-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  margin: 4px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.stat-chip.liberal   { color: #79d1e8; }
+.stat-chip.fascist   { color: #ff826c; }
+.stat-chip.communist { color: #f59490; }
+.stat-chip.anarchist { color: #d89eff; }
+.stat-chip.emergency { color: var(--gold); }
+
+/* Footer */
+.stage-footer {
+  background: #241e19;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.log-drawer {
+  flex: 1;
+  font-size: 0.85rem;
+  color: var(--cream-dim);
+}
+
+.log-drawer summary {
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.log-list {
+  list-style: none;
+  padding: 6px 0 0;
+  margin: 0;
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.log-list li {
+  background: #171310;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 0.82rem;
+}
+
+/* =========================================================
+   3D AUTO-ANIMATION: POLICY ENACTED MANILA FOLDER
+   ========================================================= */
+.policy-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 8, 7, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 80;
+  padding: 20px;
+  opacity: 0;
+  animation: overlayFadeIn 0.25s ease forwards;
+}
+
+.policy-overlay.is-leaving {
+  animation: overlayFadeOut 0.4s ease forwards;
+}
+
+@keyframes overlayFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes overlayFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.policy-overlay-card {
+  width: min(580px, 100%);
+  background: var(--panel-black);
+  border: 3px solid #2a231c;
+  border-radius: 8px;
+  padding: 24px 22px 28px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.policy-overlay-title {
+  text-align: left;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff6e5;
+  margin-bottom: 18px;
+}
+
+.folder-stage {
+  height: 266px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1150px;
+  overflow: visible;
+}
+
+.folder {
+  position: relative;
+  width: 184px;
+  height: 240px;
+  transform-style: preserve-3d;
+  transform: translateX(0);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.folder.is-open {
+  transform: translateX(92px);
+}
+
+.folder-base {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--folder-tan), var(--folder-tan-dark));
+  border: 3px solid var(--folder-border);
+  border-radius: 4px 10px 10px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.58);
+}
+
+.folder-tab {
+  position: absolute;
+  top: 22px;
+  right: -14px;
+  width: 14px;
+  height: 64px;
+  background: var(--folder-tan-dark);
+  border: 3px solid var(--folder-border);
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+}
+
+.folder-cover {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transform: rotateY(0deg);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 3;
+}
+
+.folder.is-open .folder-cover {
+  transform: rotateY(-174deg);
+}
+
+.folder-cover-front,
+.folder-cover-inside {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px 10px 10px 4px;
+  border: 3px solid var(--folder-border);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.folder-cover-front {
+  background: linear-gradient(160deg, #e3cca0, var(--folder-tan-dark));
+  transform: rotateY(0deg) translateZ(1px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #2f261c;
+  font-family: var(--font-display);
+  padding: 14px;
+}
+
+.folder-front-small {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.folder-front-big {
+  font-size: 2.35rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.folder-front-lines {
+  margin-top: 24px;
+  width: 65%;
+  height: 18px;
+  border-top: 3px solid rgba(47, 38, 28, 0.55);
+  border-bottom: 3px solid rgba(47, 38, 28, 0.35);
+}
+
+.folder-cover-inside {
+  background: linear-gradient(180deg, #d7be8b, #bfa269);
+  transform: rotateY(180deg) translateZ(1px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.folder-memo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #f5efe0;
+  border: 2px solid #cdc0a3;
+  border-radius: 3px;
+  padding: 30px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.memo-clip {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 14px;
+  background: #928d84;
+  border-radius: 3px;
+  border: 2px solid #59544e;
+}
+
+.memo-line {
+  height: 5px;
+  background: #b7ad9a;
+  border-radius: 2px;
+}
+.memo-line.w80 { width: 80%; }
+.memo-line.w65 { width: 65%; }
+.memo-line.w75 { width: 75%; }
+.memo-line.w45 { width: 45%; }
+
+/* Enacted ARTICLE card revealed inside folder */
+.enacted-card {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, var(--cream-bright), var(--cream));
+  border: 4px solid #fff8ea;
+  border-radius: 7px;
+  padding: 6px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+  color: var(--fasc-main);
+}
+
+.enacted-card-border {
+  width: 100%;
+  height: 100%;
+  border: 2.5px solid currentColor;
+  border-radius: 3px;
+  padding: 10px 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.enacted-card.liberal,
+.enacted-card.social-democratic { color: var(--lib-dark); }
+.enacted-card.fascist,
+.enacted-card.anti-communist    { color: var(--fasc-main); }
+.enacted-card.communist,
+.enacted-card.anti-fascist      { color: var(--comm-dark); }
+.enacted-card.anarchist         { color: var(--anarchist-accent); }
+.enacted-card.emergency         { color: #362e26; }
+
+.enacted-card-icon svg {
+  width: 50px;
+  height: 50px;
+  fill: currentColor;
+  display: block;
+}
+
+.enacted-card-title {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1.02;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.enacted-card-sub {
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  opacity: 0.85;
+}
+
+.article-lines {
+  width: 78%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.article-lines span {
+  display: block;
+  height: 2.5px;
+  background: currentColor;
+  opacity: 0.45;
+  border-radius: 2px;
+}
+
+.article-lines span:last-child {
+  width: 65%;
+  margin: 0 auto;
+}
+
+.folder.is-open .enacted-card {
+  animation: cardRevealPop 0.45s 0.5s ease both;
+}
+
+@keyframes cardRevealPop {
+  0% { transform: scale(0.95); }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+.policy-overlay-sub {
+  margin-top: 16px;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  letter-spacing: 0.06em;
+  color: var(--cream-dim);
+  min-height: 1.2em;
+}
+
+/* =========================================================
+   PLAYER MOBILE CONTROLLER & UNIFORM 2:3 ROUNDED ROLE CARDS
+   ========================================================= */
+.player-panel {
+  max-width: 440px;
+}
+
+.role-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Strict 2:3 frame with rounded corners for all 7 PNG role cards */
+.secret-role-frame {
+  width: 100%;
+  max-width: 248px;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 3px solid var(--cream);
+  background: #211c17;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  margin: 8px auto 10px;
+}
+
+.secret-role-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 18px 14px;
+  user-select: none;
+}
+
+.secret-role-card.has-art {
+  padding: 0;
+}
+
+.secret-role-card.is-hidden {
+  background:
+    repeating-linear-gradient(45deg, rgba(239, 229, 204, 0.045) 0 12px, transparent 12px 24px),
+    #211c17;
+  color: var(--cream-dim);
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Fallback colors matching your uploaded artwork */
+.secret-role-card.role-anarchist  { background: var(--role-anarchist);  color: #fff; }
+.secret-role-card.role-communist  { background: var(--role-communist);  color: #fff; }
+.secret-role-card.role-monarchist { background: var(--role-monarchist); color: #fff; }
+.secret-role-card.role-capitalist { background: var(--role-capitalist); color: #2b261e; }
+.secret-role-card.role-liberal    { background: var(--role-liberal);    color: #fff; }
+.secret-role-card.role-fascist    { background: var(--role-fascist);    color: #fff; }
+.secret-role-card.role-hitler     { background: var(--role-hitler);     color: #fff; }
+
+.secret-role-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 0;
+}
+
+.secret-role-header {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.92;
+}
+
+.secret-role-name {
+  font-family: var(--font-display);
+  font-size: 2.3rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.05;
+  margin: 4px 0 10px;
+}
+
+.secret-role-party {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  padding: 2px 12px;
   border-radius: 999px;
 }
 
-.election-pip {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid var(--border-strong);
-  background: transparent;
+.role-caption {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream);
+  background: var(--panel-dark);
+  border: 2px solid #493d33;
+  border-radius: 999px;
+  padding: 3px 14px;
+  margin-bottom: 6px;
 }
 
-.election-pip.active {
-  background: var(--accent);
-  border-color: #fff;
+.reveal-btn {
+  touch-action: none;
+  max-width: 280px;
 }
 
-/* Karty politik v ruce prezidenta / kancléře */
+/* Policy law cards in President / Chancellor hands */
 .policy-hand {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 12px;
-  margin: 16px 0;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
 }
 
 .policy-card {
-  padding: 20px 12px;
-  border-radius: var(--radius-md);
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  margin: 0;
+  min-height: 126px;
+  padding: 16px 10px;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 78%,
+      rgba(0, 0, 0, 0.14) 78% 80%,
+      transparent 80% 86%,
+      rgba(0, 0, 0, 0.12) 86% 88%,
+      transparent 88%
+    ),
+    linear-gradient(180deg, var(--cream-bright), var(--cream));
+  color: var(--cream-ink);
+  border: 3px solid #fff8ea;
+  border-bottom-width: 5px;
+  border-radius: 7px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
   font-weight: 800;
-  text-transform: uppercase;
   letter-spacing: 0.05em;
+  text-transform: uppercase;
   text-align: center;
-  color: #fff;
-  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 0 0 4px var(--cream),
+    inset 0 0 0 6px currentColor,
+    0 5px 0 rgba(0, 0, 0, 0.3);
 }
 
-.policy-card.liberal           { background: var(--liberal); }
-.policy-card.fascist           { background: var(--fascist); }
-.policy-card.communist         { background: var(--communist); }
-.policy-card.anarchist         { background: var(--anarchist); }
-.policy-card.anti-communist    { background: linear-gradient(135deg, var(--fascist), #450a0a); }
-.policy-card.anti-fascist      { background: linear-gradient(135deg, var(--communist), #431407); }
-.policy-card.social-democratic { background: linear-gradient(135deg, var(--liberal), var(--communist)); }
-.policy-card.emergency         { background: #374151; border-color: var(--monarchist); }
+.policy-card:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fffaf0, #f5ecd5);
+}
 
-/* Hlasování JA! / NEIN */
+.policy-card.liberal,
+.policy-card.social-democratic { color: var(--lib-dark); }
+.policy-card.fascist,
+.policy-card.anti-communist    { color: var(--fasc-main); }
+.policy-card.communist,
+.policy-card.anti-fascist      { color: var(--comm-dark); }
+.policy-card.anarchist         { color: var(--anarchist-accent); }
+.policy-card.emergency {
+  background: #28211b;
+  color: var(--gold);
+  border-color: var(--gold);
+  box-shadow:
+    inset 0 0 0 4px #28211b,
+    inset 0 0 0 6px var(--gold),
+    0 5px 0 rgba(0, 0, 0, 0.36);
+}
+
+/* JA! / NEIN vote buttons */
 .vote-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .vote-ja {
-  background: #f3f4f6;
-  color: #111827;
+  background: #f8f5ef;
+  color: #1c1814;
+  border-color: #b5a78b;
+  font-size: 1.6rem;
 }
-.vote-ja:hover:not(:disabled) {
-  background: #fff;
-}
+.vote-ja:hover:not(:disabled) { background: #ffffff; }
 
 .vote-nein {
-  background: #111827;
-  color: #fff;
-  border: 1px solid var(--border-strong);
+  background: #171412;
+  color: #f8f5ef;
+  border-color: #463c33;
+  font-size: 1.6rem;
 }
-.vote-nein:hover:not(:disabled) {
-  background: #1f2937;
-}
+.vote-nein:hover:not(:disabled) { background: #26211d; }
 
-/* Mřížka sedadel (prezident, kancléř, označení) */
+/* Target grid on mobile */
 .player-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* =========================================================
+   GAME OVER — UNIFORM 2:3 ROUNDED ROLE REVEAL
+   ========================================================= */
+.gameover-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
   margin-top: 16px;
 }
 
-.seat {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px;
+.gameover-card {
+  width: 148px;
+  background: var(--cream);
+  color: var(--cream-ink);
+  border: 3px solid #9d8d6f;
+  border-radius: 10px;
+  padding: 8px 8px 10px;
   text-align: center;
-  font-weight: 600;
-}
-
-.seat.president  { border-color: var(--monarchist); }
-.seat.chancellor { border-color: var(--liberal); }
-.seat.dead       { opacity: 0.45; text-decoration: line-through; }
-
-.badge {
-  display: inline-block;
-  margin-top: 6px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.7rem;
   font-weight: 700;
-  text-transform: uppercase;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  color: var(--muted);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
 }
 
-/* Modální dialog (tajné akce, Bugging, Radicalisation, Impeachment) */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.72);
+.gameover-card.is-winner {
+  border-color: var(--ok);
+  box-shadow: 0 0 0 2px rgba(61, 187, 105, 0.38), 0 5px 0 rgba(0, 0, 0, 0.35);
+}
+
+.gameover-card.is-dead {
+  opacity: 0.62;
+}
+
+.gameover-role-frame {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid #8c7c60;
+  background: #211c17;
+  margin-bottom: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-  z-index: 50;
+}
+
+.gameover-role-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.badge {
+  display: inline-block;
+  margin: 3px 2px 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: rgba(0, 0, 0, 0.14);
+  color: inherit;
+}
+
+/* ---------- Universal Modal ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 8, 7, 0.76);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 90;
 }
 
 .modal {
   width: 100%;
-  max-width: 440px;
-  background: var(--card);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  padding: 24px;
+  max-width: 420px;
+  max-height: 92vh;
+  overflow-y: auto;
   box-shadow: var(--shadow-lg);
 }
 
-/* ---------- Responzivita (mobily & velké obrazovky) ---------- */
-@media (max-width: 480px) {
+/* ---------- Responsive ---------- */
+@media (max-width: 1020px) {
+  .tabletop-screen {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
   body {
-    padding: 12px;
+    padding: 10px;
     align-items: flex-start;
-    padding-top: 20px;
   }
-  .panel {
-    padding: 20px 18px;
-    border-radius: var(--radius-md);
+  .panel-body {
+    padding: 16px;
   }
-  .big-code {
-    letter-spacing: 0.16em;
-    padding-left: 0.16em;
+  .folder {
+    width: 136px;
+    height: 184px;
+  }
+  .folder.is-open {
+    transform: translateX(68px);
+  }
+  .deck-dashboard {
+    grid-template-columns: 76px 1fr 76px;
+    gap: 8px;
+    padding: 12px 10px;
+  }
+  .player-portrait {
+    width: 82px;
+  }
+  .secret-role-frame {
+    max-width: 220px;
+  }
+  .gameover-card {
+    width: 128px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  .folder, .folder-cover, .policy-overlay, .folder.is-open .enacted-card {
     transition: none !important;
     animation: none !important;
   }
