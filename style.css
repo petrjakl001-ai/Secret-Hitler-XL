@@ -1,0 +1,613 @@
+/* =========================================================
+   Secret Hitler XL — style.css
+   Dark tabletop / TV-ready theme + mobile-first ovladač
+   ========================================================= */
+
+:root {
+  /* Základní paleta */
+  --bg: #0f1115;
+  --bg-elevated: #171a21;
+  --card: #1c2028;
+  --surface: #13161d;
+  --border: #2c3340;
+  --border-strong: #3e4759;
+
+  --text: #f3f4f6;
+  --text-soft: #d1d5db;
+  --muted: #9ca3af;
+
+  /* Akcenty a stavy */
+  --accent: #d9463e;
+  --accent-hover: #be3730;
+  --ok: #22c55e;
+  --warn: #eab308;
+  --danger: #f87171;
+  --off: #6b7280;
+
+  /* Barvy frakcí a rolí (odlišené i na tmavé TV) */
+  --liberal: #2f74c0;
+  --liberal-soft: rgba(47, 116, 192, 0.18);
+  --fascist: #d95d2b;
+  --fascist-soft: rgba(217, 93, 43, 0.18);
+  --communist: #b91c1c;
+  --communist-soft: rgba(185, 28, 28, 0.2);
+  --anarchist: #8b5cf6;
+  --anarchist-soft: rgba(139, 92, 246, 0.2);
+  --monarchist: #d9a441;
+  --monarchist-soft: rgba(217, 164, 65, 0.18);
+  --capitalist: #10b981;
+  --capitalist-soft: rgba(16, 185, 129, 0.18);
+
+  /* Rozměry a stíny */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ---------- Reset ---------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--text);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(217, 70, 62, 0.12), transparent 42%),
+    radial-gradient(circle at 85% 100%, rgba(47, 116, 192, 0.12), transparent 45%),
+    var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Panely a layout ---------- */
+.panel {
+  width: 100%;
+  max-width: 460px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+  padding: 28px;
+  box-shadow: var(--shadow-lg);
+}
+
+.panel.wide {
+  max-width: 1080px;
+  text-align: center;
+}
+
+h1, h2, h3 {
+  margin: 0 0 8px;
+  letter-spacing: 0.03em;
+}
+
+h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.muted, p.muted {
+  color: var(--muted);
+  margin: 0 0 20px;
+  font-size: 0.94rem;
+}
+
+.divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
+  margin: 22px 0 12px;
+}
+
+/* ---------- Formuláře ---------- */
+label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 14px 0 6px;
+}
+
+input, select {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 1.05rem;
+  font-family: inherit;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input::placeholder {
+  color: #5b6475;
+}
+
+input:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(217, 70, 62, 0.2);
+}
+
+#code-input {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  padding: 14px 12px 14px 20px; /* optické vycentrování při letter-spacing */
+}
+
+/* ---------- Tlačítka ---------- */
+button {
+  width: 100%;
+  margin-top: 16px;
+  padding: 14px 18px;
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: inherit;
+  letter-spacing: 0.02em;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, transform 0.08s ease, opacity 0.15s ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-soft);
+  margin-top: 10px;
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+
+button.ghost:hover:not(:disabled) {
+  background: #252b36;
+  border-color: var(--border-strong);
+  color: #fff;
+}
+
+button.primary-blue {
+  background: var(--liberal);
+}
+button.primary-blue:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+button.primary-green {
+  background: #15803d;
+}
+button.primary-green:hover:not(:disabled) {
+  background: #166534;
+}
+
+.center-btn {
+  max-width: 320px;
+  margin-left: auto;
+  margin-right: auto;
+  display: block;
+}
+
+.status {
+  margin-top: 12px;
+  min-height: 1.3em;
+  font-size: 0.92rem;
+  color: #fca5a5;
+  text-align: center;
+}
+
+/* ---------- Host lobby banner (Kahoot styl) ---------- */
+.join-banner {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent),
+    var(--surface);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 24px 20px;
+  margin: 18px 0 26px;
+}
+
+.site-hint {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.site-hint strong {
+  color: var(--text);
+  font-family: var(--font-mono);
+  background: var(--bg-elevated);
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.big-code {
+  font-family: var(--font-mono);
+  font-size: clamp(3.4rem, 11vw, 6.2rem);
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em; /* vizuální vycentrování */
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: 0 6px 24px rgba(217, 70, 62, 0.3);
+}
+
+/* ---------- Seznam hráčů (chips) ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.96rem;
+  font-weight: 500;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.chip.dead {
+  opacity: 0.48;
+  text-decoration: line-through;
+}
+
+.chip.marked {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+  flex-shrink: 0;
+}
+
+.dot.off {
+  background: var(--off);
+  box-shadow: none;
+}
+
+/* ---------- Karta hráče (mobil) ---------- */
+.top-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.top-meta strong {
+  font-family: var(--font-mono);
+  color: var(--text);
+  letter-spacing: 0.08em;
+}
+
+.role-card {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 22px 18px;
+  text-align: center;
+  margin: 16px 0;
+  font-size: 1.05rem;
+  user-select: none;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+/* Připravené motivy role podle strany */
+.role-card.party-liberal    { background: var(--liberal-soft);    border-color: var(--liberal); }
+.role-card.party-fascist    { background: var(--fascist-soft);    border-color: var(--fascist); }
+.role-card.party-communist  { background: var(--communist-soft);  border-color: var(--communist); }
+.role-card.party-anarchist  { background: var(--anarchist-soft);  border-color: var(--anarchist); }
+.role-card.party-monarchist { background: var(--monarchist-soft); border-color: var(--monarchist); }
+.role-card.party-capitalist { background: var(--capitalist-soft); border-color: var(--capitalist); }
+
+/* =========================================================
+   Připravené třídy pro další fázi (game.js)
+   Trackery, konfigurátor, hlasování, karty politik, modály
+   ========================================================= */
+
+/* Konfigurátor pravidel v lobby hostitele */
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  text-align: left;
+  margin-top: 20px;
+}
+
+.config-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 0.92rem;
+}
+
+.config-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Trackery politik na TV */
+.tracker {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  margin: 12px 0;
+  overflow-x: auto;
+}
+
+.tracker.liberal   { border-color: var(--liberal);   background: var(--liberal-soft); }
+.tracker.fascist   { border-color: var(--fascist);   background: var(--fascist-soft); }
+.tracker.communist { border-color: var(--communist); background: var(--communist-soft); }
+
+.tracker-slot {
+  flex: 1;
+  min-width: 78px;
+  min-height: 98px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: 0.04em;
+  color: var(--text-soft);
+}
+
+.tracker-slot.filled {
+  border-style: solid;
+  color: #fff;
+}
+
+.tracker-slot.consumed {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+/* Election tracker (3 kroky + top-deck) */
+.election-tracker {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.election-pip {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: transparent;
+}
+
+.election-pip.active {
+  background: var(--accent);
+  border-color: #fff;
+}
+
+/* Karty politik v ruce prezidenta / kancléře */
+.policy-hand {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.policy-card {
+  padding: 20px 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-align: center;
+  color: #fff;
+  cursor: pointer;
+}
+
+.policy-card.liberal           { background: var(--liberal); }
+.policy-card.fascist           { background: var(--fascist); }
+.policy-card.communist         { background: var(--communist); }
+.policy-card.anarchist         { background: var(--anarchist); }
+.policy-card.anti-communist    { background: linear-gradient(135deg, var(--fascist), #450a0a); }
+.policy-card.anti-fascist      { background: linear-gradient(135deg, var(--communist), #431407); }
+.policy-card.social-democratic { background: linear-gradient(135deg, var(--liberal), var(--communist)); }
+.policy-card.emergency         { background: #374151; border-color: var(--monarchist); }
+
+/* Hlasování JA! / NEIN */
+.vote-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.vote-ja {
+  background: #f3f4f6;
+  color: #111827;
+}
+.vote-ja:hover:not(:disabled) {
+  background: #fff;
+}
+
+.vote-nein {
+  background: #111827;
+  color: #fff;
+  border: 1px solid var(--border-strong);
+}
+.vote-nein:hover:not(:disabled) {
+  background: #1f2937;
+}
+
+/* Mřížka sedadel (prezident, kancléř, označení) */
+.player-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.seat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.seat.president  { border-color: var(--monarchist); }
+.seat.chancellor { border-color: var(--liberal); }
+.seat.dead       { opacity: 0.45; text-decoration: line-through; }
+
+.badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+/* Modální dialog (tajné akce, Bugging, Radicalisation, Impeachment) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 50;
+}
+
+.modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-lg);
+}
+
+/* ---------- Responzivita (mobily & velké obrazovky) ---------- */
+@media (max-width: 480px) {
+  body {
+    padding: 12px;
+    align-items: flex-start;
+    padding-top: 20px;
+  }
+  .panel {
+    padding: 20px 18px;
+    border-radius: var(--radius-md);
+  }
+  .big-code {
+    letter-spacing: 0.16em;
+    padding-left: 0.16em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
