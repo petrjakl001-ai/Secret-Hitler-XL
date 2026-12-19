@@ -1,338 +1,463 @@
 <!doctype html>
-<html lang="cs">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0f1115" />
+  <meta name="theme-color" content="#3c3732" />
   <title>Secret Hitler XL</title>
 
-  <!-- Styly -->
+  <!-- Retro condensed display fonts matching the tabletop boards -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+
   <link rel="stylesheet" href="style.css" />
 
-  <!-- Externí knihovna pro P2P spojení (případně aktualizuj dle peerjs.com) -->
+  <!-- PeerJS P2P library -->
   <script src="https://unpkg.com/peerjs@1/dist/peerjs.min.js" defer></script>
 
-  <!-- Aplikační skripty v přesném pořadí načítání -->
+  <!-- App scripts in load order -->
   <script src="rules.js" defer></script>
   <script src="network.js" defer></script>
   <script src="game.js" defer></script>
-  <!-- Sem můžeš později přidat další soubory (např. audio.js, animations.js) -->
   <script src="app.js" defer></script>
 </head>
 <body>
 
   <noscript>
     <div class="panel">
-      <h1>Vyžadován JavaScript</h1>
-      <p class="muted">Pro spuštění hry Secret Hitler XL si prosím v prohlížeči zapni JavaScript.</p>
+      <div class="orange-ribbon">JAVASCRIPT REQUIRED</div>
+      <div class="panel-body">
+        <p class="muted" style="text-align: center;">Please enable JavaScript in your browser to play Secret Hitler XL.</p>
+      </div>
     </div>
   </noscript>
 
   <!-- =========================================================
-       1. ÚVODNÍ OBRAZOVKA (KAHÓOT VSTUP)
+       1. LANDING VIEW (ROOM CODE ENTRY)
        ========================================================= -->
-  <section id="view-landing" class="panel">
-    <h1>Secret Hitler XL</h1>
-    <p class="muted">Zadej kód z hlavní obrazovky a svou přezdívku.</p>
+  <section id="view-landing" class="panel retro-frame">
+    <div class="orange-ribbon">SECRET HITLER XL</div>
+    <div class="panel-body">
+      <p class="muted" style="text-align: center;">Enter the room code shown on the main screen and pick a nickname.</p>
 
-    <form id="join-form">
-      <label for="code-input">Kód místnosti</label>
-      <input
-        id="code-input"
-        placeholder="ABCD"
-        maxlength="4"
-        autocomplete="off"
-        autocapitalize="characters"
-        spellcheck="false"
-      />
+      <form id="join-form">
+        <label for="code-input">Room Code</label>
+        <input
+          id="code-input"
+          placeholder="ABCD"
+          maxlength="4"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+        />
 
-      <label for="name-input">Přezdívka</label>
-      <input
-        id="name-input"
-        placeholder="Tvoje jméno"
-        maxlength="20"
-        autocomplete="off"
-      />
+        <label for="name-input">Nickname</label>
+        <input
+          id="name-input"
+          placeholder="Your name"
+          maxlength="20"
+          autocomplete="off"
+        />
 
-      <button id="join-btn" type="submit">Vstoupit do hry</button>
-    </form>
+        <button id="join-btn" type="submit">Join Game</button>
+      </form>
 
-    <button id="resume-btn" type="button" class="ghost" hidden></button>
-    <div id="landing-status" class="status" role="status" aria-live="polite"></div>
+      <button id="resume-btn" type="button" class="ghost" hidden></button>
+      <div id="landing-status" class="status" role="status" aria-live="polite"></div>
 
-    <div class="divider"></div>
-    <button id="host-btn" type="button" class="ghost">Založit hru (hlavní obrazovka / TV)</button>
+      <div class="divider"></div>
+      <button id="host-btn" type="button" class="ghost">Host Game (Main Screen / TV)</button>
+    </div>
   </section>
 
   <!-- =========================================================
-       2. LOBBY HOSTITELE (TV / NOTEBOOK) — KÓD + KONFIGURÁTOR
+       2. HOST LOBBY (CODE + XL RULES CONFIGURATOR)
        ========================================================= -->
-  <section id="view-host" class="panel wide" hidden>
-    <h1>Secret Hitler XL</h1>
-
-    <div class="join-banner">
-      <div class="site-hint">Jděte na <strong id="host-domain">...</strong> a zadejte kód:</div>
-      <div id="host-code" class="big-code">----</div>
-    </div>
-
-    <h2>Připojení hráči (<span id="host-count">0</span>)</h2>
-    <ul id="host-players" class="chips"></ul>
-
-    <div class="divider"></div>
-
-    <!-- Konfigurátor modulů pravidel -->
-    <h3>Nastavení pravidel</h3>
-
-    <div class="config-grid">
-      <label class="config-item" for="cfg-communists">
-        <span>Komunisté (nová strana)</span>
-        <input id="cfg-communists" type="checkbox" checked />
-      </label>
-
-      <label class="config-item" for="cfg-short-comm">
-        <span>Zkrácená verze (3slotový C + L tracker)</span>
-        <input id="cfg-short-comm" type="checkbox" />
-      </label>
-
-      <label class="config-item" for="cfg-capitalist">
-        <span>Kapitalista (jen s komunisty)</span>
-        <input id="cfg-capitalist" type="checkbox" />
-      </label>
-
-      <label class="config-item" for="cfg-monarchist">
-        <span>Monarchista (nahradí 1 fašistu)</span>
-        <input id="cfg-monarchist" type="checkbox" />
-      </label>
-
-      <label class="config-item" for="cfg-anti-comm">
-        <span>Anti-Communist politika</span>
-        <input id="cfg-anti-comm" type="checkbox" />
-      </label>
-
-      <label class="config-item" for="cfg-anti-fasc">
-        <span>Anti-Fascist politika</span>
-        <input id="cfg-anti-fasc" type="checkbox" />
-      </label>
-
-      <label class="config-item" for="cfg-soc-dem">
-        <span>Social Democratic politika</span>
-        <input id="cfg-soc-dem" type="checkbox" />
-      </label>
-
-      <label class="config-item" for="cfg-lib-6">
-        <span>6slotový liberální tracker</span>
-        <input id="cfg-lib-6" type="checkbox" />
-      </label>
-
-      <label class="config-item" for="cfg-custom-toggle">
-        <span>Vlastní poměr rolí (17–20 hráčů)</span>
-        <input id="cfg-custom-toggle" type="checkbox" />
-      </label>
-    </div>
-
-    <!-- Rozbalovací volby (Anarchista, Emergency Powers, výchozí presety) -->
-    <div class="config-grid">
-      <div>
-        <label for="cfg-preset">Rychlý preset</label>
-        <select id="cfg-preset">
-          <option value="classic-xl">Klasické XL (s komunisty)</option>
-          <option value="short-comm">Rychlá partie s komunisty</option>
-          <option value="base">Základní Secret Hitler (5–10)</option>
-          <option value="custom">Vlastní nastavení</option>
-        </select>
+  <section id="view-host" class="panel wide retro-frame" hidden>
+    <div class="orange-ribbon">SECRET HITLER XL — LOBBY</div>
+    <div class="panel-body">
+      <div class="join-banner">
+        <div class="site-hint">Go to <strong id="host-domain">...</strong> and enter code:</div>
+        <div id="host-code" class="big-code">----</div>
       </div>
 
-      <div>
-        <label for="cfg-anarchist">Anarchista</label>
-        <select id="cfg-anarchist">
-          <option value="none">Vypnuto</option>
-          <option value="with-communists">S komunisty (nahradí 1 C a 2 C karty)</option>
-          <option value="without-communists">Bez komunistů (+3 A karty)</option>
-        </select>
+      <h2>Players Connected (<span id="host-count">0</span>)</h2>
+      <ul id="host-players" class="chips"></ul>
+
+      <div class="divider"></div>
+
+      <h3>Game Setup &amp; Modules</h3>
+
+      <div class="config-grid">
+        <label class="config-item" for="cfg-communists">
+          <span>Communists (3rd Party)</span>
+          <input id="cfg-communists" type="checkbox" checked />
+        </label>
+
+        <label class="config-item" for="cfg-short-comm">
+          <span>Short Mode (3-slot C &amp; L tracks)</span>
+          <input id="cfg-short-comm" type="checkbox" />
+        </label>
+
+        <label class="config-item" for="cfg-capitalist">
+          <span>Capitalist (Communists only)</span>
+          <input id="cfg-capitalist" type="checkbox" />
+        </label>
+
+        <label class="config-item" for="cfg-monarchist">
+          <span>Monarchist (replaces 1 Fascist)</span>
+          <input id="cfg-monarchist" type="checkbox" />
+        </label>
+
+        <label class="config-item" for="cfg-anti-comm">
+          <span>Anti-Communist Policy</span>
+          <input id="cfg-anti-comm" type="checkbox" />
+        </label>
+
+        <label class="config-item" for="cfg-anti-fasc">
+          <span>Anti-Fascist Policy</span>
+          <input id="cfg-anti-fasc" type="checkbox" />
+        </label>
+
+        <label class="config-item" for="cfg-soc-dem">
+          <span>Social Democratic Policy</span>
+          <input id="cfg-soc-dem" type="checkbox" />
+        </label>
+
+        <label class="config-item" for="cfg-lib-6">
+          <span>6-Slot Liberal Track</span>
+          <input id="cfg-lib-6" type="checkbox" />
+        </label>
+
+        <label class="config-item" for="cfg-custom-toggle">
+          <span>Custom Role Ratios (17–20 players)</span>
+          <input id="cfg-custom-toggle" type="checkbox" />
+        </label>
       </div>
 
-      <div>
-        <label for="cfg-emergency">Emergency Powers (Article 48 / Enabling Act)</label>
-        <select id="cfg-emergency">
-          <option value="auto">Automaticky podle počtu hráčů (max 6)</option>
-          <option value="off">Vypnuto</option>
-          <option value="manual">Ruční počet</option>
-        </select>
+      <div class="config-grid">
+        <div>
+          <label for="cfg-preset">Quick Preset</label>
+          <select id="cfg-preset">
+            <option value="classic-xl">Classic XL (with Communists)</option>
+            <option value="short-comm">Fast Communist Game</option>
+            <option value="base">Base Secret Hitler (5–10)</option>
+            <option value="custom">Custom Setup</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="cfg-anarchist">Anarchist</label>
+          <select id="cfg-anarchist">
+            <option value="none">Off</option>
+            <option value="with-communists">With Communists (replaces 1 C &amp; 2 C cards)</option>
+            <option value="without-communists">Without Communists (+3 A cards)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="cfg-emergency">Emergency Powers (Article 48 / Enabling Act)</label>
+          <select id="cfg-emergency">
+            <option value="auto">Auto by Player Count (max 6)</option>
+            <option value="off">Off</option>
+            <option value="manual">Manual Count</option>
+          </select>
+        </div>
+
+        <div id="cfg-emergency-manual-wrap" hidden>
+          <label for="cfg-emergency-count">Emergency Power Cards (0–6)</label>
+          <input id="cfg-emergency-count" type="number" min="0" max="6" value="2" />
+        </div>
       </div>
 
-      <div id="cfg-emergency-manual-wrap" hidden>
-        <label for="cfg-emergency-count">Počet karet Emergency Powers (0–6)</label>
-        <input id="cfg-emergency-count" type="number" min="0" max="6" value="2" />
+      <div id="cfg-custom-ratios" class="config-grid" hidden>
+        <div>
+          <label for="cfg-ratio-lib">Liberals</label>
+          <input id="cfg-ratio-lib" type="number" min="1" max="15" value="8" />
+        </div>
+        <div>
+          <label for="cfg-ratio-fasc">Fascists (excluding Hitler)</label>
+          <input id="cfg-ratio-fasc" type="number" min="1" max="10" value="4" />
+        </div>
+        <div>
+          <label for="cfg-ratio-comm">Communists</label>
+          <input id="cfg-ratio-comm" type="number" min="0" max="10" value="4" />
+        </div>
       </div>
-    </div>
 
-    <!-- Vlastní počty rolí (např. pro 17–20 hráčů) -->
-    <div id="cfg-custom-ratios" class="config-grid" hidden>
-      <div>
-        <label for="cfg-ratio-lib">Liberálové</label>
-        <input id="cfg-ratio-lib" type="number" min="1" max="15" value="8" />
-      </div>
-      <div>
-        <label for="cfg-ratio-fasc">Fašisté (bez Hitlera)</label>
-        <input id="cfg-ratio-fasc" type="number" min="1" max="10" value="4" />
-      </div>
-      <div>
-        <label for="cfg-ratio-comm">Komunisté</label>
-        <input id="cfg-ratio-comm" type="number" min="0" max="10" value="4" />
-      </div>
-    </div>
+      <div id="host-config-summary" class="info-box"></div>
+      <div id="host-config-warning" class="status" role="status" aria-live="polite"></div>
+      <div id="host-status" class="status" role="status" aria-live="polite"></div>
 
-    <!-- Validátor počtu hráčů, varování (např. Social Democratic) a souhrn balíčku -->
-    <div id="host-config-summary" class="role-card"></div>
-    <div id="host-config-warning" class="status" role="status" aria-live="polite"></div>
-    <div id="host-status" class="status" role="status" aria-live="polite"></div>
-
-    <button id="host-start-btn" type="button" class="center-btn" disabled>
-      Spustit hru
-    </button>
-    <button id="host-back-btn" type="button" class="ghost center-btn">
-      Zrušit místnost
-    </button>
-  </section>
-
-  <!-- =========================================================
-       3. HLAVNÍ OBRAZOVKA BĚŽÍCÍ HRY (TV / NOTEBOOK)
-       ========================================================= -->
-  <section id="view-host-game" class="panel wide" hidden>
-    <div class="top-meta">
-      <span>Místnost: <strong id="game-room-code">----</strong></span>
-      <span id="game-phase-label">Příprava hry</span>
-      <span>Balíček: <strong id="game-deck-count">0</strong> | Odhozeno: <strong id="game-discard-count">0</strong></span>
-    </div>
-
-    <h2 id="game-announcement" aria-live="polite">Čeká se na start kola…</h2>
-    <p id="game-substatus" class="muted"></p>
-
-    <!-- Veřejné trackery -->
-    <div id="host-trackers">
-      <h3>Liberální politiky</h3>
-      <div id="tracker-liberal" class="tracker liberal"></div>
-
-      <h3>Fašistické politiky</h3>
-      <div id="tracker-fascist" class="tracker fascist"></div>
-
-      <div id="tracker-communist-wrap">
-        <h3>Komunistické politiky</h3>
-        <div id="tracker-communist" class="tracker communist"></div>
-      </div>
-    </div>
-
-    <!-- Election tracker -->
-    <div class="election-tracker" aria-label="Election tracker">
-      <span>Neúspěšné volby:</span>
-      <span class="election-pip" data-step="1"></span>
-      <span class="election-pip" data-step="2"></span>
-      <span class="election-pip" data-step="3"></span>
-      <strong id="host-election-label">0 / 3</strong>
-    </div>
-
-    <!-- Upozornění na probíhající Emergency Powers / Marked For Execution -->
-    <div id="host-special-alerts" class="status" role="status" aria-live="polite"></div>
-
-    <!-- Mřížka hráčů (prezident, kancléř, živý/mrtvý, označení) -->
-    <div id="host-player-grid" class="player-grid"></div>
-
-    <!-- Výsledek posledního hlasování -->
-    <div id="host-vote-summary" class="role-card" hidden></div>
-
-    <!-- Veřejná historie kol -->
-    <details id="host-log-wrap">
-      <summary>Historie kol</summary>
-      <ul id="host-log" class="chips"></ul>
-    </details>
-
-    <div class="divider"></div>
-    <button id="host-next-btn" type="button" class="center-btn" hidden>Pokračovat</button>
-    <button id="host-end-btn" type="button" class="ghost center-btn">Ukončit a vrátit do lobby</button>
-  </section>
-
-  <!-- =========================================================
-       4. OBRAZOVKA HRÁČE (MOBIL)
-       ========================================================= -->
-  <section id="view-player" class="panel" hidden>
-    <div class="top-meta">
-      <span>Místnost: <strong id="player-room">----</strong></span>
-      <span id="player-alive-badge">Naživu</span>
-      <span id="player-conn">Připojeno</span>
-    </div>
-
-    <h2 id="player-self-name">Hráč</h2>
-    <p id="player-phase-info" class="muted">Čekáš, až hostitel spustí hru…</p>
-
-    <!-- Tajná role (skrytá / podrž pro zobrazení) -->
-    <div id="player-role-wrap">
-      <div id="player-role" class="role-card">
-        Role bude odhalena po spuštění hry.
-      </div>
-      <button id="player-reveal-btn" type="button" class="ghost" hidden>
-        Podrž pro zobrazení role
+      <button id="host-start-btn" type="button" class="center-btn" disabled>
+        Start Game
       </button>
-      <div id="player-known" class="role-card" hidden></div>
+      <button id="host-back-btn" type="button" class="ghost center-btn">
+        Close Room
+      </button>
     </div>
+  </section>
 
-    <div class="divider"></div>
+  <!-- =========================================================
+       3. MAIN GAME SCREEN (TV — HANDS-FREE 2-COLUMN BOARD)
+       ========================================================= -->
+  <section id="view-host-game" class="tabletop-screen" hidden>
 
-    <!-- Dynamická zóna pro akce aktuálního kola (volba, legislativa, síly) -->
-    <div id="player-action-area">
-      <h3 id="player-action-title" hidden></h3>
-      <p id="player-action-desc" class="muted" hidden></p>
-
-      <!-- Nominace / výběr cíle -->
-      <div id="player-target-grid" class="player-grid" hidden></div>
-
-      <!-- Hlasování JA! / NEIN -->
-      <div id="player-vote-row" class="vote-row" hidden>
-        <button id="vote-ja-btn" type="button" class="vote-ja">JA!</button>
-        <button id="vote-nein-btn" type="button" class="vote-nein">NEIN</button>
+    <!-- LEFT COLUMN: ORNATE VINTAGE POLICY BOARDS -->
+    <div class="boards-column">
+      <!-- LIBERAL BOARD -->
+      <div class="board-mat liberal">
+        <div class="board-inner-frame">
+          <div class="board-header-tag">LIBERAL</div>
+          <div class="board-inner">
+            <div class="board-side-label left">DRAW PILE</div>
+            <div class="board-center">
+              <div id="tracker-liberal" class="tracker-row"></div>
+              <div class="board-election-bar" aria-label="Election tracker">
+                <span class="election-label">ELECTION TRACKER</span>
+                <div id="election-pips" class="election-pips">
+                  <span class="election-node" data-step="0" title="Reset"></span>
+                  <span class="election-arrow" aria-hidden="true">&#8594;</span>
+                  <span class="election-node" data-step="1" title="1st failed election"></span>
+                  <span class="election-arrow" aria-hidden="true">&#8594;</span>
+                  <span class="election-node" data-step="2" title="2nd failed election"></span>
+                  <span class="election-arrow" aria-hidden="true">&#8594;</span>
+                  <span class="election-node chaos" data-step="3" title="Reveal &amp; enact top policy"></span>
+                </div>
+                <span class="election-chaos-note">REVEAL &amp; ENACT TOP POLICY</span>
+                <span id="host-election-label" class="election-counter">0 / 3</span>
+              </div>
+            </div>
+            <div class="board-side-label right">DISCARD PILE</div>
+          </div>
+        </div>
       </div>
 
-      <!-- Ruka karet politik / Emergency Powers -->
-      <div id="player-policy-hand" class="policy-hand" hidden></div>
+      <!-- FASCIST BOARD -->
+      <div class="board-mat fascist">
+        <div class="board-inner-frame">
+          <div class="board-header-tag">FASCIST</div>
+          <div class="board-inner">
+            <div class="board-side-label left board-ornament" aria-hidden="true">&#9876;</div>
+            <div class="board-center">
+              <div id="tracker-fascist" class="tracker-row"></div>
+              <div class="board-foot-note">3+ FASCIST: ELECTING HITLER AS CHANCELLOR WINS &nbsp;&bull;&nbsp; 5+ FASCIST: VETO POWER UNLOCKED</div>
+            </div>
+            <div class="board-side-label right board-ornament" aria-hidden="true">&#9876;</div>
+          </div>
+        </div>
+      </div>
 
-      <!-- Dodatečná tlačítka akcí (Veto, Vote of No Confidence, potvrzení) -->
-      <div id="player-extra-actions" hidden></div>
+      <!-- COMMUNIST BOARD (HIDDEN WHEN COMMUNISTS ARE OFF) -->
+      <div id="tracker-communist-wrap" class="board-mat communist">
+        <div class="board-inner-frame">
+          <div class="board-header-tag">COMMUNIST</div>
+          <div class="board-inner">
+            <div class="board-side-label left board-ornament" aria-hidden="true">&#9733;</div>
+            <div class="board-center">
+              <div id="tracker-communist" class="tracker-row"></div>
+              <div class="board-foot-note">FULL TRACK OR HITLER ASSASSINATED = COMMUNIST &amp; LIBERAL WIN</div>
+            </div>
+            <div class="board-side-label right board-ornament" aria-hidden="true">&#9733;</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auto-clearing notice banner (zero clicks on TV) -->
+      <div id="host-special-alerts" class="alert-strip" role="status" aria-live="polite"></div>
     </div>
 
-    <div id="player-status" class="status" role="status" aria-live="polite"></div>
+    <!-- RIGHT COLUMN: PLAYERS, BALLOTS & DECK DASHBOARD -->
+    <div class="stage-column">
+      <div class="stage-header">
+        <span id="host-brand-title">SECRET HITLER XL</span>
+        <span class="stage-meta">ROOM: <strong id="game-room-code">----</strong></span>
+      </div>
 
-    <div class="divider"></div>
-    <p class="muted">Hráči v místnosti:</p>
-    <ul id="player-list" class="chips"></ul>
+      <div class="stage-status-bar">
+        <div id="game-phase-label" class="phase-pill">Setup</div>
+        <div id="game-announcement" class="announcement-text" aria-live="polite">Waiting for round to begin...</div>
+        <div id="game-substatus" class="substatus-text"></div>
+      </div>
 
-    <button id="player-leave-btn" type="button" class="ghost">Opustit / změnit kód</button>
+      <!-- Player portrait cards with PRESIDENT / CHANCELLOR tags and ja! / nein bubbles -->
+      <div id="host-player-grid" class="portrait-grid"></div>
+
+      <!-- Solid black vote result strip -->
+      <div id="host-vote-banner" class="vote-banner">Waiting for first election</div>
+
+      <!-- Deck dashboard -->
+      <div class="deck-dashboard">
+        <div class="deck-tray draw">
+          <div class="deck-stack">
+            <div class="deck-card-back">
+              <span class="deck-card-corner" aria-hidden="true"></span>
+              <span class="deck-card-title">POLICY</span>
+            </div>
+          </div>
+          <div class="deck-count-badge" id="game-deck-count">0</div>
+          <div class="deck-tray-label">DRAW</div>
+        </div>
+
+        <div class="info-summary-box">
+          <div class="info-row-title">Players:</div>
+          <div id="host-info-roles" class="info-icons-row"></div>
+          <div class="info-row-title">Unenacted Policies:</div>
+          <div id="host-info-policies" class="info-icons-row"></div>
+        </div>
+
+        <div class="deck-tray discard">
+          <div class="deck-card-discard">
+            <div class="deck-discard-inner">
+              <span>DISCARD<br />PILE</span>
+            </div>
+          </div>
+          <div class="deck-count-badge" id="game-discard-count">0</div>
+          <div class="deck-tray-label">DISCARD</div>
+        </div>
+      </div>
+
+      <!-- Discreet footer -->
+      <div class="stage-footer">
+        <details id="host-log-wrap" class="log-drawer">
+          <summary>Round History</summary>
+          <ul id="host-log" class="log-list"></ul>
+        </details>
+        <button id="host-end-btn" type="button" class="ghost mini-btn">End to Lobby</button>
+      </div>
+    </div>
+
+    <!-- 3D AUTO-ANIMATION: POLICY ENACTED (NO BUTTON TO CLICK) -->
+    <div id="policy-overlay" class="policy-overlay" hidden aria-live="polite">
+      <div class="policy-overlay-card">
+        <div id="policy-overlay-title" class="policy-overlay-title">POLICY ENACTED</div>
+
+        <div class="folder-stage">
+          <div id="policy-folder" class="folder">
+            <div class="folder-base">
+              <div class="folder-tab"></div>
+              <div id="enacted-card" class="enacted-card">
+                <div class="enacted-card-border">
+                  <div id="enacted-card-icon" class="enacted-card-icon"></div>
+                  <div id="enacted-card-title" class="enacted-card-title"></div>
+                  <div id="enacted-card-sub" class="enacted-card-sub">ARTICLE</div>
+                  <div class="article-lines" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="folder-cover">
+              <div class="folder-cover-front">
+                <span class="folder-front-small">NEW</span>
+                <span class="folder-front-big">POLICY</span>
+                <span class="folder-front-lines" aria-hidden="true"></span>
+              </div>
+              <div class="folder-cover-inside">
+                <div class="folder-memo">
+                  <div class="memo-clip"></div>
+                  <div class="memo-line w80"></div>
+                  <div class="memo-line w65"></div>
+                  <div class="memo-line w75"></div>
+                  <div class="memo-line w45"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="policy-overlay-sub" class="policy-overlay-sub"></div>
+      </div>
+    </div>
   </section>
 
   <!-- =========================================================
-       5. KONEC HRY (VÝSLEDKY + ODHALENÍ ROLÍ)
+       4. PLAYER VIEW (MOBILE CONTROLLER — NO PLAYER LIST)
        ========================================================= -->
-  <section id="view-gameover" class="panel wide" hidden>
-    <h1 id="gameover-title">Konec hry</h1>
-    <p id="gameover-reason" class="muted"></p>
+  <section id="view-player" class="panel retro-frame player-panel" hidden>
+    <div class="orange-ribbon small-ribbon">
+      <span>ROOM <strong id="player-room">----</strong></span>
+      <span id="player-alive-badge">Alive</span>
+      <span id="player-conn">Connected</span>
+    </div>
 
-    <h3>Odhalení rolí</h3>
-    <div id="gameover-roles" class="player-grid"></div>
+    <div class="panel-body">
+      <h2 id="player-self-name" style="text-align: center;">Player</h2>
+      <p id="player-phase-info" class="muted" style="text-align: center;">Waiting for host to start the game...</p>
 
-    <div class="divider"></div>
-    <button id="gameover-lobby-btn" type="button" class="center-btn">Zpět do lobby</button>
-    <button id="gameover-home-btn" type="button" class="ghost center-btn">Na úvodní obrazovku</button>
+      <!-- Uniform 2:3 rounded secret role card frame -->
+      <div id="player-role-wrap" class="role-section">
+        <div class="secret-role-frame">
+          <div id="player-role" class="secret-role-card is-hidden">
+            Your role will be dealt when the game starts.
+          </div>
+        </div>
+        <div id="player-role-caption" class="role-caption" hidden></div>
+        <button id="player-reveal-btn" type="button" class="ghost reveal-btn" hidden>
+          Hold to Reveal Role
+        </button>
+        <div id="player-known" class="info-box" hidden></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Dynamic turn actions -->
+      <div id="player-action-area">
+        <h3 id="player-action-title" style="text-align: center;" hidden></h3>
+        <p id="player-action-desc" class="muted" style="text-align: center;" hidden></p>
+
+        <div id="player-target-grid" class="player-grid" hidden></div>
+
+        <div id="player-vote-row" class="vote-row" hidden>
+          <button id="vote-ja-btn" type="button" class="vote-ja">JA!</button>
+          <button id="vote-nein-btn" type="button" class="vote-nein">NEIN</button>
+        </div>
+
+        <div id="player-policy-hand" class="policy-hand" hidden></div>
+        <div id="player-extra-actions" hidden></div>
+      </div>
+
+      <div id="player-status" class="status" role="status" aria-live="polite"></div>
+
+      <div class="divider"></div>
+      <button id="player-leave-btn" type="button" class="ghost">Leave / Change Code</button>
+    </div>
   </section>
 
   <!-- =========================================================
-       6. UNIVERZÁLNÍ MODÁL (Bugging, Radicalisation, Impeachment,
-          Propaganda, Policy Peek, Confession, potvrzení)
+       5. GAME OVER (2:3 ROUNDED ROLE REVEAL)
+       ========================================================= -->
+  <section id="view-gameover" class="panel wide retro-frame" hidden>
+    <div class="orange-ribbon">GAME OVER</div>
+    <div class="panel-body" style="text-align: center;">
+      <h1 id="gameover-title">Game Over</h1>
+      <p id="gameover-reason" class="muted"></p>
+
+      <h3>Role Reveal</h3>
+      <div id="gameover-roles" class="gameover-grid"></div>
+
+      <div class="divider"></div>
+      <button id="gameover-lobby-btn" type="button" class="center-btn">Back to Lobby</button>
+      <button id="gameover-home-btn" type="button" class="ghost center-btn">Main Menu</button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       6. UNIVERSAL MODAL (PRIVATE NOTICES & CONFIRMATIONS)
        ========================================================= -->
   <div id="modal-backdrop" class="modal-backdrop" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <h2 id="modal-title"></h2>
-      <div id="modal-body" class="muted"></div>
-      <div id="modal-content"></div>
-      <div id="modal-actions"></div>
-      <button id="modal-close-btn" type="button" class="ghost" hidden>Zavřít</button>
+    <div class="modal retro-frame" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="orange-ribbon small-ribbon"><span id="modal-title"></span></div>
+      <div class="panel-body">
+        <div id="modal-body" class="muted"></div>
+        <div id="modal-content"></div>
+        <div id="modal-actions"></div>
+        <button id="modal-close-btn" type="button" class="ghost" hidden>Close</button>
+      </div>
     </div>
   </div>
 
