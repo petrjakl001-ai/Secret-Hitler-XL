@@ -1,8 +1,10 @@
 /* =========================================================
    Secret Hitler XL — network.js
-   P2P síťová vrstva přes PeerJS (star topologie: hostitel
-   drží pravdivý stav hry, hráči posílají pouze akce).
-   Exportuje globální objekt window.SHNetwork.
+   P2P networking layer over PeerJS (star topology: host
+   holds authoritative state, players send actions only).
+   Includes connection diagnostics (AdGuard/VPN/ICE hints)
+   and Wake Lock status reporting.
+   Exports window.SHNetwork (and module.exports).
    ========================================================= */
 
 (function (global) {
@@ -10,20 +12,23 @@
 
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const CODE_LENGTH = 4;
-  const JOIN_TIMEOUT_MS = 12000;
+  const JOIN_TIMEOUT_MS = 20000;
   const HOST_RETRY_LIMIT = 5;
   const HEARTBEAT_INTERVAL_MS = 15000;
   const HEARTBEAT_TIMEOUT_MS = 45000;
   const MAX_AUTO_RECONNECTS = 3;
 
-  // Přizpůsobitelná konfigurace (před startHost/joinRoom lze změnit přes SHNetwork.configure)
+  // Customize before calling startHost/joinRoom via SHNetwork.configure()
   const config = {
-    prefix: 'moje-shxl-2026-', // změň si na vlastní unikátní předponu
-    iceServers: null,          // volitelně pole STUN/TURN serverů
-    peerOptions: null,         // volitelně vlastní volby pro new Peer(...)
+    prefix: 'moje-shxl-2026-', // change to your own unique prefix to avoid room code collisions
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+    ],
+    peerOptions: null,
   };
 
-  // Při ?dev=1 v URL používá sessionStorage (snadné testování více hráčů v záložkách)
+  // Use sessionStorage when ?dev=1 is in the URL (testing multiple players in one browser)
   function getStorage() {
     try {
       const params = new URLSearchParams(global.location?.search || '');
@@ -45,7 +50,7 @@
     try {
       getStorage()?.setItem(key, value);
     } catch {
-      // ignore (např. zakázané úložiště v anonymním režimu)
+      // ignore (e.g., restricted storage)
     }
   }
 
@@ -57,7 +62,7 @@
     }
   }
 
-  // ---------- Pomocné funkce ----------
+  // ---------- Helpers ----------
   function normalizeCode(code) {
     return String(code || '')
       .toUpperCase()
@@ -97,11 +102,14 @@
 
   function getPeerOptions() {
     const opts = {};
-    if (Array.isArray(config.iceServers) && config.iceServers.length > 0) {
-      opts.config = { iceServers: config.iceServers };
-    }
     if (config.peerOptions && typeof config.peerOptions === 'object') {
       Object.assign(opts, config.peerOptions);
+    }
+    if (Array.isArray(config.iceServers) && config.iceServers.length > 0) {
+      opts.config = {
+        ...(opts.config && typeof opts.config === 'object' ? opts.config : {}),
+        iceServers: config.iceServers,
+      };
     }
     return opts;
   }
@@ -112,12 +120,12 @@
       conn.send(msg);
       return true;
     } catch (err) {
-      console.warn('[SHNetwork] Chyba při odesílání:', err);
+      console.warn('[SHNetwork] Send failed:', err);
       return false;
     }
   }
 
-  // ---------- Jednoduchý event emitter ----------
+  // ---------- Event Emitter ----------
   const listeners = new Map();
 
   function on(event, handler) {
@@ -141,18 +149,18 @@
       try {
         fn(payload);
       } catch (err) {
-        console.error(`[SHNetwork] Chyba v listeneru "${event}":`, err);
+        console.error(`[SHNetwork] Listener error on "${event}":`, err);
       }
     }
   }
 
-  // ---------- Vnitřní stav ----------
+  // ---------- Internal State ----------
   let mode = 'idle'; // 'idle' | 'host' | 'player'
   let peer = null;
   let roomCode = '';
   let wakeLock = null;
 
-  // Hostitelský stav spojení (oddělený od herních rolí)
+  // Host connection registry (kept separate from secret roles)
   const hostClients = new Map(); // playerId -> { id, name, conn, connected, lastSeen }
   const connToPlayer = new Map(); // DataConnection -> playerId
   let hostRetryCount = 0;
@@ -160,7 +168,7 @@
   let hostReconnectTimer = null;
   let joinGuard = () => ({ ok: true });
 
-  // Hráčský stav spojení
+  // Player connection state
   let playerConn = null;
   let currentPlayerId = null;
   let currentPlayerName = '';
@@ -173,18 +181,44 @@
   let lastJoinTarget = null; // { code, name }
   let isConnecting = false;
 
-  // ---------- Wake Lock (udrží obrazovku TV/hostitele rozsvícenou) ----------
+  // ---------- Screen Wake Lock ----------
   async function requestWakeLock() {
-    if (!global.navigator?.wakeLock?.request) return false;
+    if (!global.navigator?.wakeLock?.request) {
+      const info = {
+        active: false,
+        reason: 'Screen Wake Lock is not supported in this browser — disable sleep in system settings.',
+      };
+      emit('wakelock:status', info);
+      return info;
+    }
+
     try {
-      if (wakeLock && !wakeLock.released) return true;
+      if (wakeLock && !wakeLock.released) {
+        const info = { active: true, reason: 'Screen will stay awake.' };
+        emit('wakelock:status', info);
+        return info;
+      }
+
       wakeLock = await global.navigator.wakeLock.request('screen');
       wakeLock.addEventListener?.('release', () => {
         wakeLock = null;
+        emit('wakelock:status', {
+          active: false,
+          reason: 'Wake Lock was released (tab hidden or power saver enabled).',
+        });
       });
-      return true;
-    } catch {
-      return false;
+
+      const info = { active: true, reason: 'Screen will stay awake.' };
+      emit('wakelock:status', info);
+      return info;
+    } catch (err) {
+      const info = {
+        active: false,
+        reason: `Could not keep screen awake (${err?.name || 'blocked'}). Check battery saver or system sleep settings.`,
+      };
+      console.warn('[SHNetwork] Wake Lock failed:', err);
+      emit('wakelock:status', info);
+      return info;
     }
   }
 
@@ -198,7 +232,7 @@
     wakeLock = null;
   }
 
-  // ---------- Časovače a úklid ----------
+  // ---------- Timers & Cleanup ----------
   function clearTimers() {
     if (joinTimeout) {
       clearTimeout(joinTimeout);
@@ -260,7 +294,7 @@
     emit('mode:changed', { mode });
   }
 
-  // ---------- Uložené údaje hráče ----------
+  // ---------- Saved Player Identity ----------
   function getSavedPlayerId(code) {
     const clean = normalizeCode(code);
     return clean ? storageGet(`shxl_playerId_${clean}`) : null;
@@ -293,7 +327,7 @@
   }
 
   // =========================================================
-  // HOSTITELSKÝ REŽIM
+  // HOST MODE
   // =========================================================
   function startHostHeartbeat() {
     if (hostHeartbeatTimer) clearInterval(hostHeartbeatTimer);
@@ -308,7 +342,11 @@
           client.conn = null;
           connToPlayer.delete(deadConn);
           try { deadConn.close(); } catch { /* ignore */ }
-          emit('host:player-disconnect', { playerId: client.id, name: client.name, reason: 'timeout' });
+          emit('host:player-disconnect', {
+            playerId: client.id,
+            name: client.name,
+            reason: 'timeout',
+          });
         } else {
           sendRaw(client.conn, { type: 'ping', ts: now });
         }
@@ -345,7 +383,7 @@
       return;
     }
 
-    // 2) Připojení nového hráče nebo návrat po zamknutí mobilu
+    // 2) Join or reconnect existing player
     if (raw.type === 'join') {
       const requestedId = typeof raw.playerId === 'string' ? raw.playerId : null;
       const existing = requestedId ? hostClients.get(requestedId) : null;
@@ -353,11 +391,15 @@
       if (existing) {
         const guard = joinGuard({ isReconnect: true, playerId: existing.id, name: existing.name });
         if (guard && guard.ok === false) {
-          sendRaw(conn, { type: 'error', message: guard.error || 'Návrat do místnosti není povolen.' });
+          sendRaw(conn, {
+            type: 'error',
+            code: 'RECONNECT_REJECTED',
+            message: guard.error || 'Rejoining this room is not allowed.',
+          });
           return;
         }
 
-        // Zavři případné staré mrtvé spojení téhož hráče bez označení offline
+        // Detach old socket before closing so it cannot flip connected back to false
         if (existing.conn && existing.conn !== conn) {
           const oldConn = existing.conn;
           connToPlayer.delete(oldConn);
@@ -385,28 +427,32 @@
         return;
       }
 
-      // Nový hráč
+      // New player
       const cleanName = sanitizeName(raw.name);
       if (!cleanName) {
-        sendRaw(conn, { type: 'error', code: 'EMPTY_NAME', message: 'Zadej přezdívku.' });
+        sendRaw(conn, { type: 'error', code: 'EMPTY_NAME', message: 'Please enter a nickname.' });
         return;
       }
 
       const guard = joinGuard({ isReconnect: false, playerId: null, name: cleanName });
       if (guard && guard.ok === false) {
-        sendRaw(conn, { type: 'error', code: 'JOIN_REJECTED', message: guard.error || 'Hra už běží.' });
+        sendRaw(conn, {
+          type: 'error',
+          code: 'JOIN_REJECTED',
+          message: guard.error || 'Game has already started.',
+        });
         return;
       }
 
-      const lower = cleanName.toLocaleLowerCase('cs');
+      const lower = cleanName.toLocaleLowerCase();
       const nameTaken = Array.from(hostClients.values()).some(
-        (c) => c.name.toLocaleLowerCase('cs') === lower
+        (c) => c.name.toLocaleLowerCase() === lower
       );
       if (nameTaken) {
         sendRaw(conn, {
           type: 'error',
           code: 'DUPLICATE_NAME',
-          message: 'Tahle přezdívka je už v místnosti obsazená.',
+          message: 'That nickname is already taken in this room.',
         });
         return;
       }
@@ -438,16 +484,20 @@
       return;
     }
 
-    // Ostatní zprávy vyžadují autentizované spojení hráče
+    // All remaining messages require an authenticated player socket
     const senderId = connToPlayer.get(conn);
     const sender = senderId ? hostClients.get(senderId) : null;
     if (!sender) {
-      sendRaw(conn, { type: 'error', code: 'NOT_JOINED', message: 'Nejprve se připoj do místnosti.' });
+      sendRaw(conn, {
+        type: 'error',
+        code: 'NOT_JOINED',
+        message: 'Please join the room first.',
+      });
       return;
     }
     sender.lastSeen = Date.now();
 
-    // 3) Dobrovolné opuštění obrazovky (hráč zůstává v evidenci pro možný návrat)
+    // 3) Voluntary leave (keeps player entry so they can rejoin)
     if (raw.type === 'leave') {
       connToPlayer.delete(conn);
       if (sender.conn === conn) {
@@ -455,11 +505,15 @@
         sender.connected = false;
       }
       try { conn.close(); } catch { /* ignore */ }
-      emit('host:player-disconnect', { playerId: sender.id, name: sender.name, reason: 'leave' });
+      emit('host:player-disconnect', {
+        playerId: sender.id,
+        name: sender.name,
+        reason: 'leave',
+      });
       return;
     }
 
-    // 4) Herní akce směrem do game.js
+    // 4) Game action forwarded to game.js
     if (raw.type === 'action' && typeof raw.action === 'string') {
       emit('host:action', {
         playerId: sender.id,
@@ -475,7 +529,7 @@
       try {
         handleHostIncomingMessage(conn, msg);
       } catch (err) {
-        console.error('[SHNetwork] Chyba při zpracování zprávy hostitele:', err);
+        console.error('[SHNetwork] Host message error:', err);
       }
     });
 
@@ -483,27 +537,35 @@
       const pid = connToPlayer.get(conn);
       connToPlayer.delete(conn);
       const client = pid ? hostClients.get(pid) : null;
-      // Ochrana proti race condition při rychlém reconnectu z mobilu
       if (client && client.conn === conn) {
         client.conn = null;
         client.connected = false;
-        emit('host:player-disconnect', { playerId: client.id, name: client.name, reason: 'close' });
+        emit('host:player-disconnect', {
+          playerId: client.id,
+          name: client.name,
+          reason: 'close',
+        });
       }
     });
 
     conn.on('error', (err) => {
-      console.warn('[SHNetwork] Chyba kanálu hráče:', err);
+      console.warn('[SHNetwork] Player data channel error:', err);
     });
   }
 
   function openHostPeer(preferredCode) {
     destroyPeerOnly();
-    const candidate = preferredCode && isValidCode(normalizeCode(preferredCode))
-      ? normalizeCode(preferredCode)
-      : generateCode(CODE_LENGTH);
+    const candidate =
+      preferredCode && isValidCode(normalizeCode(preferredCode))
+        ? normalizeCode(preferredCode)
+        : generateCode(CODE_LENGTH);
 
     roomCode = candidate;
-    emit('host:status', { state: 'creating', code: roomCode, message: 'Vytvářím místnost…' });
+    emit('host:status', {
+      state: 'creating',
+      code: roomCode,
+      message: 'Creating room...',
+    });
 
     const instance = new global.Peer(getPeerIdForRoom(roomCode), getPeerOptions());
     peer = instance;
@@ -528,7 +590,7 @@
       emit('host:status', {
         state: 'reconnecting',
         code: roomCode,
-        message: 'Spojení s párovacím serverem vypadlo — obnovuji…',
+        message: 'Signaling server connection lost — reconnecting...',
       });
       scheduleHostSignalingReconnect(instance);
     });
@@ -537,7 +599,6 @@
       if (peer !== instance) return;
       if (err?.type === 'unavailable-id' && hostRetryCount < HOST_RETRY_LIMIT) {
         hostRetryCount += 1;
-        // Při obnově uloženého kódu zkus nejprve chvíli počkat na uvolnění starého ID
         const keepSame = Boolean(preferredCode) && hostRetryCount <= 2;
         setTimeout(() => {
           if (mode === 'host' && peer === instance) {
@@ -549,7 +610,7 @@
       console.error('[SHNetwork] Host peer error:', err);
       emit('host:error', {
         type: err?.type || 'unknown',
-        message: 'Nepodařilo se vytvořit místnost na párovacím serveru.',
+        message: 'Could not create room. Disable AdGuard/Brave Shields/VPN for this site and try again.',
       });
     });
   }
@@ -558,7 +619,7 @@
     if (typeof global.Peer === 'undefined') {
       emit('host:error', {
         type: 'missing-peerjs',
-        message: 'Knihovna PeerJS se nenačetla. Zkontroluj připojení k internetu.',
+        message: 'PeerJS failed to load. Check your internet connection or content blocker (e.g., AdGuard).',
       });
       return false;
     }
@@ -566,11 +627,11 @@
     stop();
     mode = 'host';
     hostRetryCount = 0;
-    if (typeof options.canAcceptNewPlayer === 'function') {
-      joinGuard = options.canAcceptNewPlayer;
-    } else {
-      joinGuard = () => ({ ok: true });
-    }
+    joinGuard =
+      typeof options.canAcceptNewPlayer === 'function'
+        ? options.canAcceptNewPlayer
+        : () => ({ ok: true });
+
     if (Array.isArray(options.restorePlayers)) {
       restoreHostPlayers(options.restorePlayers);
     }
@@ -581,7 +642,6 @@
     return true;
   }
 
-  // Umožní po obnovení stránky hostitele (F5) znovu zaregistrovat známé hráče
   function restoreHostPlayers(players) {
     if (!Array.isArray(players)) return;
     for (const p of players) {
@@ -626,7 +686,6 @@
     return sent;
   }
 
-  // Bezpečné rozeslání stavů: veřejný všem, privátní projekce každému zvlášť
   function sendStateSync(publicState, getPrivateState) {
     if (mode !== 'host') return;
     broadcast({ type: 'state:public', state: publicState });
@@ -665,7 +724,7 @@
   }
 
   // =========================================================
-  // HRÁČSKÝ REŽIM
+  // PLAYER MODE
   // =========================================================
   function startPlayerHeartbeat(instance, conn) {
     if (playerHeartbeatTimer) clearInterval(playerHeartbeatTimer);
@@ -674,12 +733,12 @@
     playerHeartbeatTimer = setInterval(() => {
       if (mode !== 'player' || peer !== instance || playerConn !== conn) return;
       if (!conn.open) {
-        schedulePlayerAutoReconnect('Spojení bylo přerušeno.');
+        schedulePlayerAutoReconnect('Connection lost.');
         return;
       }
       if (Date.now() - playerLastPong > HEARTBEAT_TIMEOUT_MS) {
         try { conn.close(); } catch { /* ignore */ }
-        schedulePlayerAutoReconnect('Spojení vypršelo — zkouším se znovu připojit…');
+        schedulePlayerAutoReconnect('Connection timed out — reconnecting...');
         return;
       }
       sendRaw(conn, { type: 'ping', ts: Date.now() });
@@ -692,7 +751,7 @@
 
     if (autoReconnectAttempts >= MAX_AUTO_RECONNECTS) {
       emit('player:disconnected', {
-        message: 'Odpojeno — klepni na návrat nebo obnov stránku.',
+        message: 'Disconnected — tap Reconnect or refresh the page.',
         canRetry: true,
       });
       return;
@@ -703,7 +762,7 @@
     emit('player:reconnecting', {
       attempt: autoReconnectAttempts,
       maxAttempts: MAX_AUTO_RECONNECTS,
-      message: statusMessage || `Obnovuji spojení (${autoReconnectAttempts}/${MAX_AUTO_RECONNECTS})…`,
+      message: statusMessage || `Reconnecting (${autoReconnectAttempts}/${MAX_AUTO_RECONNECTS})...`,
     });
 
     autoReconnectTimer = setTimeout(() => {
@@ -732,26 +791,63 @@
     destroyPeerOnly();
     isConnecting = true;
 
+    let lastStage = 'signaling';
+    let lastIceState = '';
+
     const instance = new global.Peer(undefined, getPeerOptions());
     peer = instance;
 
     joinTimeout = setTimeout(() => {
       if (peer === instance) {
-        failPlayerConnect(
-          'Spojení vypršelo. Zkontroluj kód místnosti nebo síť.',
-          isAutoRetry,
-          'TIMEOUT'
-        );
+        const detail =
+          lastStage === 'signaling'
+            ? 'Could not reach the PeerJS signaling server. Check your network, AdGuard, Brave Shields, or VPN.'
+            : `Room found, but peer-to-peer connection timed out${lastIceState ? ` (ICE: ${lastIceState})` : ''}. Try disabling AdGuard/VPN, switching Wi-Fi/mobile data, or adding a TURN server.`;
+        failPlayerConnect(detail, isAutoRetry, 'TIMEOUT');
       }
     }, JOIN_TIMEOUT_MS);
 
     instance.on('open', () => {
       if (peer !== instance) return;
-      const conn = instance.connect(getPeerIdForRoom(cleanCode), { reliable: true });
+      lastStage = 'connecting';
+      emit('player:connecting', {
+        code: cleanCode,
+        message: 'Signaling server OK — finding room...',
+      });
+
+      const conn = instance.connect(getPeerIdForRoom(cleanCode), {
+        reliable: true,
+        serialization: 'json',
+      });
       playerConn = conn;
+
+      conn.on('iceStateChanged', (iceState) => {
+        if (peer !== instance || playerConn !== conn) return;
+        lastIceState = iceState;
+        if (iceState === 'new' || iceState === 'checking') {
+          lastStage = 'ice-checking';
+          emit('player:connecting', {
+            code: cleanCode,
+            message: `Establishing peer-to-peer link (${iceState})...`,
+          });
+        } else if (iceState === 'connected' || iceState === 'completed') {
+          lastStage = 'connected';
+        } else if (iceState === 'failed') {
+          if (isConnecting) {
+            failPlayerConnect(
+              'Direct P2P connection failed (ICE: failed). Likely blocked by AdGuard, VPN, Brave Shields, Wi-Fi isolation, or strict NAT.',
+              isAutoRetry,
+              'ICE_FAILED'
+            );
+          } else if (autoReconnectEnabled) {
+            schedulePlayerAutoReconnect('P2P link failed (ICE: failed) — reconnecting...');
+          }
+        }
+      });
 
       conn.on('open', () => {
         if (peer !== instance || playerConn !== conn) return;
+        lastStage = 'connected';
         sendRaw(conn, {
           type: 'join',
           playerId: savedId,
@@ -772,21 +868,25 @@
           return;
         }
         if (msg.type === 'error') {
-          // Fatální odmítnutí (např. hra už běží / duplicitní přezdívka) nemá opakovat reconnect
           if (joinTimeout) {
             clearTimeout(joinTimeout);
             joinTimeout = null;
           }
           autoReconnectEnabled = false;
           destroyPeerOnly();
-          emit('player:error', { message: msg.message || 'Připojení odmítnuto.', code: msg.code || null });
+          emit('player:error', {
+            message: msg.message || 'Join request rejected.',
+            code: msg.code || null,
+          });
           return;
         }
         if (msg.type === 'kicked') {
           autoReconnectEnabled = false;
           forgetPlayerId(cleanCode);
           stop();
-          emit('player:kicked', { message: msg.message || 'Byl jsi odebrán z místnosti.' });
+          emit('player:kicked', {
+            message: msg.message || 'You were removed from the room.',
+          });
           return;
         }
         if (msg.type === 'joined') {
@@ -832,20 +932,20 @@
 
       conn.on('error', (err) => {
         if (peer !== instance) return;
-        console.warn('[SHNetwork] Chyba spojení hráče:', err);
+        console.warn('[SHNetwork] Player connection error:', err);
         if (!isConnecting && autoReconnectEnabled) {
-          schedulePlayerAutoReconnect('Chyba spojení — zkouším obnovit…');
+          schedulePlayerAutoReconnect('Connection error — reconnecting...');
         }
       });
 
       conn.on('close', () => {
         if (peer !== instance) return;
         if (isConnecting) {
-          failPlayerConnect('Spojení bylo přerušeno.', isAutoRetry, 'CLOSED');
+          failPlayerConnect('Connection was closed.', isAutoRetry, 'CLOSED');
         } else if (autoReconnectEnabled) {
-          schedulePlayerAutoReconnect('Spojení bylo přerušeno — obnovuji…');
+          schedulePlayerAutoReconnect('Connection lost — reconnecting...');
         } else {
-          emit('player:disconnected', { message: 'Odpojeno.', canRetry: true });
+          emit('player:disconnected', { message: 'Disconnected.', canRetry: true });
         }
       });
     });
@@ -855,8 +955,8 @@
       console.error('[SHNetwork] Player peer error:', err);
       const message =
         err?.type === 'peer-unavailable'
-          ? `Místnost „${cleanCode}“ nebyla nalezena.`
-          : 'Chyba spojení. Zkus to znovu.';
+          ? `Room "${cleanCode}" was not found. Double-check the room code.`
+          : 'Connection error. Disable AdGuard/Brave Shields/VPN for this site and try again.';
       failPlayerConnect(message, isAutoRetry, err?.type || 'ERROR');
     });
   }
@@ -865,21 +965,27 @@
     if (typeof global.Peer === 'undefined') {
       emit('player:error', {
         type: 'missing-peerjs',
-        message: 'Knihovna PeerJS se nenačetla. Zkontroluj připojení k internetu.',
+        message: 'PeerJS failed to load. Check your connection or content blocker (e.g., AdGuard).',
       });
       return false;
     }
 
     const cleanCode = normalizeCode(code);
     if (!isValidCode(cleanCode)) {
-      emit('player:error', { code: 'INVALID_CODE', message: 'Zadej 4znakový kód místnosti.' });
+      emit('player:error', {
+        code: 'INVALID_CODE',
+        message: 'Enter a valid 4-character room code.',
+      });
       return false;
     }
 
     const savedId = getSavedPlayerId(cleanCode);
     const cleanName = sanitizeName(name);
     if (!savedId && !cleanName) {
-      emit('player:error', { code: 'EMPTY_NAME', message: 'Zadej přezdívku.' });
+      emit('player:error', {
+        code: 'EMPTY_NAME',
+        message: 'Please enter a nickname.',
+      });
       return false;
     }
 
@@ -894,7 +1000,7 @@
     lastJoinTarget = { code: cleanCode, name: cleanName };
 
     emit('mode:changed', { mode });
-    emit('player:connecting', { code: cleanCode, message: 'Připojuji se…' });
+    emit('player:connecting', { code: cleanCode, message: 'Connecting...' });
     connectPlayerInternal(cleanCode, cleanName, false);
     return true;
   }
@@ -906,14 +1012,20 @@
       clearTimeout(autoReconnectTimer);
       autoReconnectTimer = null;
     }
-    emit('player:connecting', { code: lastJoinTarget.code, message: 'Obnovuji spojení…' });
+    emit('player:connecting', {
+      code: lastJoinTarget.code,
+      message: 'Reconnecting...',
+    });
     connectPlayerInternal(lastJoinTarget.code, lastJoinTarget.name, false);
     return true;
   }
 
   function sendAction(action, payload = null) {
     if (mode !== 'player' || !playerConn || !playerConn.open) {
-      emit('player:error', { code: 'NOT_CONNECTED', message: 'Nejsi připojený k hostiteli.' });
+      emit('player:error', {
+        code: 'NOT_CONNECTED',
+        message: 'Not connected to host.',
+      });
       return false;
     }
     return sendRaw(playerConn, { type: 'action', action, payload });
@@ -927,7 +1039,7 @@
     stop();
   }
 
-  // Reakce na odemčení mobilu / návrat na záložku
+  // Handle screen unlock / returning to tab
   if (global.document && typeof global.document.addEventListener === 'function') {
     global.document.addEventListener('visibilitychange', () => {
       if (global.document.visibilityState !== 'visible') return;
@@ -941,13 +1053,13 @@
           sendRaw(playerConn, { type: 'ping', ts: Date.now() });
         } else if (autoReconnectEnabled && lastJoinTarget && !isConnecting && !autoReconnectTimer) {
           autoReconnectAttempts = 0;
-          schedulePlayerAutoReconnect('Obnovuji spojení po návratu…');
+          schedulePlayerAutoReconnect('Reconnecting...');
         }
       }
     });
   }
 
-  // ---------- Veřejné API ----------
+  // ---------- Public API ----------
   const SHNetwork = Object.freeze({
     configure(opts = {}) {
       if (typeof opts.prefix === 'string' && opts.prefix.trim()) {
@@ -965,7 +1077,7 @@
     on,
     off,
 
-    // Pomocné funkce / storage
+    // Helpers & storage
     normalizeCode,
     isValidCode,
     sanitizeName,
@@ -975,7 +1087,7 @@
     getLastName,
     setLastName,
 
-    // Stav
+    // State
     getMode: () => mode,
     getRoomCode: () => roomCode,
     getPlayerId: () => currentPlayerId,
@@ -985,7 +1097,7 @@
         ? Boolean(peer && !peer.destroyed && !peer.disconnected)
         : Boolean(playerConn && playerConn.open),
 
-    // Hostitel
+    // Host
     startHost,
     restoreHostPlayers,
     setJoinGuard,
@@ -997,13 +1109,13 @@
     broadcastEvent,
     removePlayer,
 
-    // Hráč
+    // Player
     joinRoom,
     reconnect,
     sendAction,
     leaveRoom,
 
-    // Obecný úklid
+    // Cleanup & Wake Lock
     stop,
     requestWakeLock,
     releaseWakeLock,
